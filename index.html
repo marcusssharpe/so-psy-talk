@@ -30,6 +30,7 @@ label{font-weight:650;display:block;margin-bottom:6px}
 #people b{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 6px;border-radius:50%;border:3px solid #555;font-size:22px}
 #people .in b{border-color:#777;background:#2a2a2a}
 #people .talk b{border-color:var(--y);background:var(--y);color:var(--k)}
+#people.five{grid-template-columns:repeat(5,1fr);gap:6px}#people .ai b{border-style:dashed;border-color:var(--y)}
 #people span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #list{list-style:none;margin:0;padding:0;display:grid;gap:12px;overflow-wrap:anywhere}#list small{display:block;color:#cfc9b2;font-size:14px}
 </style></head><body><main>
@@ -39,6 +40,7 @@ label{font-weight:650;display:block;margin-bottom:6px}
     <p>You'll join a voice call with up to three others. A question gets it going, then it's yours.</p></div>
   <form class="body" id="join">
     <p><strong>This is a test of So-Psy.</strong> The call isn't recorded. If you type an answer, everyone on the call sees it and whoever started the talk keeps a copy. Please keep private health details out of it. One rule: be nice.</p>
+    <p id="ainote" hidden><strong>There's an AI in the room,</strong> labeled as a digital individual. It doesn't listen to the call. It gets only your name and what you type or say with “Talk to the AI.” Cloudflare turns that into words and a reply.</p>
     <div><label for="name">What should people call you?</label>
       <input id="name" maxlength="20" autocomplete="given-name" required></div>
     <button class="main" id="go">Join the talk</button>
@@ -55,12 +57,15 @@ label{font-weight:650;display:block;margin-bottom:6px}
     <div class="two"><button class="main" id="next">Next question</button><button id="ask">Ask my own</button></div>
     <form id="own" hidden><label for="mine">Your question for the group</label>
       <input id="mine" maxlength="140" required autocomplete="off"><button class="main" style="margin-top:10px">Ask it</button></form>
+    <button id="talk" class="main" hidden>Talk to the AI</button>
+    <p id="aist" role="status" class="note" hidden></p>
     <form id="ans"><label for="reply">Type your answer (saved)</label>
       <div class="two" style="grid-template-columns:1fr auto"><input id="reply" maxlength="280" required autocomplete="off"><button class="main">Post</button></div></form>
     <ul id="list" aria-live="polite" aria-label="Answers"></ul>
     <button id="export" hidden>Share the saved answers</button>
     <div class="two"><button id="mute" aria-pressed="false">Mute me</button><button id="invite">Invite people</button></div>
     <input id="link" readonly hidden aria-label="Invite link">
+    <button id="aivoice" aria-pressed="true" hidden>AI voice on</button>
     <button id="leave">Leave</button>
   </div>
 </section>
@@ -89,6 +94,7 @@ try{host=host||localStorage.getItem("host:"+code)==="1";if(host)answers=JSON.par
 addEventListener("hashchange",()=>location.reload());
 const idOf=s=>`sopsy-${code}-${s}`, seatOf=id=>{for(let s=0;s<SEATS;s++)if(idOf(s)===id)return s;return -1};
 const clean=(v,n)=>typeof v==="string"?v.trim().slice(0,n):"";
+let ai=null,aiOn=true,aiBusy=false,aiSpeaking=false,rec=null;
 let peer,mic,seat=-1,me="",muted=false,ctx,timers=[],lock;
 let q={n:0,seat:0,text:DECK[0],by:""};
 const links=new Map(); // seat -> {conn,call,audio,name,muted,heard,meter}
@@ -110,17 +116,20 @@ function drawPeople(){
     if(li.className!==c)li.className=c;
     if(li.children[0].textContent!==a)li.children[0].textContent=a;
     if(li.children[1].textContent!==b)li.children[1].textContent=b});
-  const n=rows.filter(Boolean).length,t=n<2?"You're the first one here. Invite two or three people.":`${n} of you are here. Go ahead and talk.`;
+  if(ai){if(ul.children.length===SEATS){const li=document.createElement("li");li.append(document.createElement("b"),document.createElement("span"));ul.append(li);ul.className="five"}
+    const li=ul.children[SEATS],nm=(ai.name||"Joining")+" (AI)",c="in ai"+(aiSpeaking?" talk":"");if(li.className!==c)li.className=c;
+    if(li.children[1].textContent!==nm){li.children[0].textContent=(ai.name||"…")[0];li.children[1].textContent=nm;$("talk").textContent=rec?"Listening. Tap when done":ai.name?`Talk to ${ai.name}`:"Talk to the AI"}}
+  const n=rows.filter(Boolean).length,t=n<2?ai?"It's you and the AI so far. Talk to it, or invite people.":"You're the first one here. Invite two or three people.":`${n} of you are here. Go ahead and talk.`;
   if($("status").textContent!==t)$("status").textContent=t;
 }
 function drawQ(){$("qt").textContent=q.text;$("by").textContent=q.by?`Asked by ${q.by}`:"Anyone can go first."}
 function addAnswer(a){
-  const x={id:clean(a.id,40),name:clean(a.name,20)||"Guest",q:clean(a.q,140),text:clean(a.text,280)};
+  const x={id:clean(a.id,40),name:clean(a.name,20)||"Guest",q:clean(a.q,140),text:clean(a.text,a.ai?600:280),ai:!!a.ai};
   if(!x.id||!x.text||answers.length>=300||answers.some(y=>y.id===x.id))return;
   answers.push(x);if(host)try{localStorage.setItem(KEY,JSON.stringify(answers))}catch{}
-  drawAnswers()}
+  drawAnswers();if(x.ai&&!a.old)sayAloud(x.text)}
 function drawAnswers(){$("list").replaceChildren(...answers.slice().reverse().map(a=>{const li=document.createElement("li"),sm=document.createElement("small");
-  sm.textContent=`${a.name}, on "${a.q}"`;li.append(a.text,sm);return li}));$("export").hidden=!host||!answers.length}
+  sm.textContent=`${a.name}${a.ai?" (AI)":""}, on "${a.q}"`;li.append(a.text,sm);return li}));$("export").hidden=!host||!answers.length}
 function setQ(text,by){q={n:q.n+1,seat,text,by};drawQ();all({t:"q",...q})}
 
 function drop(s,c){const l=links.get(s);if(!l||(c&&l.conn!==c))return;links.delete(s);
@@ -129,13 +138,14 @@ function wire(conn,dialer){
   const s=seatOf(conn.peer);if(s<0||s===seat){conn.close();return}
   const old=links.get(s);if(old){if(old.conn.open&&Date.now()-old.heard<9000&&dialer){conn.close();return}drop(s)}
   const l={conn,name:"",muted:false,heard:Date.now()};links.set(s,l);
-  conn.on("open",()=>{l.heard=Date.now();say(conn,{t:"hi",name:me,muted});say(conn,{t:"q",...q});if(host)answers.forEach(a=>say(conn,{t:"a",...a}));
+  conn.on("open",()=>{l.heard=Date.now();say(conn,{t:"hi",name:me,muted});say(conn,{t:"q",...q});if(host)answers.forEach(a=>say(conn,{t:"a",...a,old:true}));if(ai?.name)say(conn,{t:"ai",name:ai.name,word:ai.word});
     if(dialer)takeCall(s,peer.call(conn.peer,mic))});
   conn.on("data",m=>{l.heard=Date.now();if(!m||typeof m!=="object")return;
     if(m.t==="hi"){l.name=clean(m.name,20)||"Guest";l.muted=!!m.muted}
     if(m.t==="q"&&Number.isSafeInteger(m.n)&&m.n>=0&&m.n<1e6&&(m.n>q.n||(m.n===q.n&&s<q.seat))){
       const text=clean(m.text,140);if(text){q={n:m.n,seat:s,text,by:clean(m.by,20)};drawQ()}}
     if(m.t==="a")addAnswer(m);
+    if(m.t==="ai"&&ai&&!ai.name){ai.name=clean(m.name,20);ai.word=clean(m.word,20)}
     if(m.t==="bye")drop(s,conn)});
   conn.on("close",()=>drop(s,conn));conn.on("error",()=>drop(s,conn));
 }
@@ -152,6 +162,42 @@ function tick(){
   if(peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch{}
   else for(let s=0;s<seat;s++)if(!links.has(s)){const c=peer.connect(idOf(s),{reliable:true,serialization:"json"});if(c)wire(c,true)}
 }
+// The digital individual: only on a deployment that has /ai
+const aiReady=location.hostname.endsWith("github.io")?Promise.resolve():fetch("/ai").then(r=>r.ok?r.json():null).then(j=>{if(!j?.ok)return;
+  ai={name:"",word:""};if(host)try{const o=JSON.parse(localStorage.getItem("ai")||"{}");ai={name:clean(o.name,20),word:clean(o.word,20)}}catch{}
+  ["ainote","talk","aist","aivoice"].forEach(i=>$(i).hidden=false)}).catch(()=>{});
+const SY=window.speechSynthesis;
+function sayAloud(text){if(!aiOn||!SY||seat<0)return;const u=new SpeechSynthesisUtterance(text);u.lang="en-US";
+  // close our microphone while the AI's voice plays, so it isn't sent back into the call
+  const gate=on=>{aiSpeaking=on;mic?.getAudioTracks().forEach(t=>t.enabled=!on&&!muted||!!rec)};
+  let t=setTimeout(()=>gate(false),30000);u.onstart=()=>gate(true);u.onend=u.onerror=()=>{clearTimeout(t);gate(false)};SY.cancel();SY.speak(u)}
+async function askAI(extra={}){
+  if(!ai||aiBusy)return;aiBusy=true;$("talk").disabled=true;$("aist").textContent=(ai.name||"The AI")+" is thinking…";
+  const about=q.text,first=!ai.name;
+  try{const res=await fetch("/ai",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({speaker:me,name:ai.name,word:ai.word,q:about,history:answers.slice(-24).map(a=>({name:a.name,text:a.text})),...extra})});
+    if(!res.ok)throw 0;const j=await res.json();if(seat<0)return;
+    if(!j.reply){$("aist").textContent="It didn't catch that. Try again.";return}
+    if(first&&!ai.name){ai.name=clean(j.name,20);ai.word=clean(j.word,20);if(host)try{localStorage.setItem("ai",JSON.stringify(ai))}catch{}all({t:"ai",...ai})}
+    const post=(name,text,isAI)=>{const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2),name,q:about,text,ai:isAI};addAnswer(a);all({t:"a",...a})};
+    if(extra.audio&&j.heard)post(me,j.heard.slice(0,280),false);
+    post(ai.name,j.reply,true);$("aist").textContent=""
+  }catch{$("aist").textContent="The AI couldn't answer. It may have used up today's free amount. Everyone else can keep talking."}
+  finally{aiBusy=false;$("talk").disabled=false}}
+async function wav(blob){const d=await ctx.decodeAudioData(await blob.arrayBuffer()),n=Math.max(1,Math.ceil(d.duration*16000)),o=new OfflineAudioContext(1,n,16000),s=o.createBufferSource();
+  s.buffer=d;s.connect(o.destination);s.start();const f=(await o.startRendering()).getChannelData(0),v=new DataView(new ArrayBuffer(44+n*2)),w=(p,t)=>[...t].forEach((c,i)=>v.setUint8(p+i,c.charCodeAt()));
+  w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,f[i]))*32767,true);
+  const b=new Uint8Array(v.buffer);let t="";for(let i=0;i<b.length;i+=8192)t+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(t)}
+$("talk").onclick=()=>{
+  if(rec){rec.stop();return}if(aiBusy||!mic)return;SY?.cancel();
+  let r;try{r=new MediaRecorder(mic)}catch{$("aist").textContent="This browser can't record for the AI. Type to it instead.";return}
+  const parts=[],stopAt=setTimeout(()=>r.state==="recording"&&r.stop(),30000);rec=r;mic.getAudioTracks().forEach(t=>t.enabled=true);
+  $("talk").textContent="Listening. Tap when done";$("aist").textContent="Everyone on the call can hear you too.";
+  r.ondataavailable=e=>parts.push(e.data);
+  r.onstop=async()=>{clearTimeout(stopAt);rec=null;$("talk").textContent=ai?.name?`Talk to ${ai.name}`:"Talk to the AI";if(seat<0)return;mic.getAudioTracks().forEach(t=>t.enabled=!muted);
+    try{askAI({audio:await wav(new Blob(parts,{type:r.mimeType}))})}catch{$("aist").textContent="That recording didn't work. Try again, or type to it."}};
+  r.start()};
+$("aivoice").onclick=()=>{aiOn=!aiOn;$("aivoice").textContent=aiOn?"AI voice on":"AI voice off";$("aivoice").setAttribute("aria-pressed",aiOn);if(!aiOn)SY?.cancel()};
 const sit=s=>new Promise((ok,no)=>{
   if(s>=SEATS)return no(new Error("full"));
   const p=new Peer(idOf(s),window.PEER_OPTIONS||{});let done=false;
@@ -164,13 +210,14 @@ const sit=s=>new Promise((ok,no)=>{
   p.on("connection",c=>{if(peer===p)wire(c,false)});
   p.on("call",c=>{const x=seatOf(c.peer);if(peer===p&&links.has(x)){c.answer(mic);takeCall(x,c)}else c.close()});
 });
-function stop(){timers.forEach(clearInterval);timers=[];all({t:"bye"});[...links.keys()].forEach(s=>drop(s));
+function stop(){try{SY?.cancel()}catch{}if(rec)try{rec.stop()}catch{}timers.forEach(clearInterval);timers=[];all({t:"bye"});[...links.keys()].forEach(s=>drop(s));
   peer?.destroy();mic?.getTracks().forEach(t=>t.stop());ctx?.close().catch(()=>{});lock?.release?.().catch(()=>{});
   peer=mic=ctx=lock=null;seat=-1}
 
 $("join").onsubmit=async e=>{e.preventDefault();me=clean($("name").value,20);if(!me)return;
   $("go").disabled=true;$("go").textContent="Connecting…";$("err").textContent="";
   try{
+    try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;SY?.speak(u)}catch{}
     ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume();
     if(!navigator.mediaDevices?.getUserMedia)throw new Error("browser");
     mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
@@ -178,6 +225,7 @@ $("join").onsubmit=async e=>{e.preventDefault();me=clean($("name").value,20);if(
     q={n:0,seat:SEATS,text:DECK[0],by:""};
     await sit(0);
     show("room");drawQ();drawAnswers();drawPeople();tick();timers=[setInterval(tick,4000),setInterval(drawPeople,200)];
+    aiReady.then(()=>{if(ai&&host&&links.size===0&&!answers.length)askAI()});
     navigator.wakeLock?.request("screen").then(l=>lock=l).catch(()=>{});
   }catch(x){stop();
     $("err").textContent=x.message==="full"?"This talk already has four people. Try again when someone leaves.":
@@ -185,14 +233,14 @@ $("join").onsubmit=async e=>{e.preventDefault();me=clean($("name").value,20);if(
       x.name==="NotAllowedError"?"The microphone is blocked. Allow it for this page, then tap Join again.":
       x.name==="NotFoundError"?"No microphone was found on this device.":"Couldn't connect. Check your internet and tap Join again."}
   $("go").disabled=false;$("go").textContent="Join the talk"};
-$("next").onclick=()=>{const i=DECK.indexOf(q.text);let n;do n=Math.floor(Math.random()*DECK.length);while(n===i);setQ(DECK[n],"")};
+$("next").onclick=()=>{const i=DECK.indexOf(q.text);let n;do n=Math.floor(Math.random()*DECK.length);while(n===i);setQ(DECK[n],"");askAI()};
 $("ask").onclick=()=>{$("own").hidden=!$("own").hidden;if(!$("own").hidden)$("mine").focus()};
-$("own").onsubmit=e=>{e.preventDefault();const t=clean($("mine").value,140);if(!t)return;setQ(t,me);$("mine").value="";$("own").hidden=true};
+$("own").onsubmit=e=>{e.preventDefault();const t=clean($("mine").value,140);if(!t)return;setQ(t,me);askAI();$("mine").value="";$("own").hidden=true};
 $("ans").onsubmit=e=>{e.preventDefault();const text=clean($("reply").value,280);if(!text)return;
-  const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2),name:me,q:q.text,text};addAnswer(a);all({t:"a",...a});$("reply").value=""};
-$("export").onclick=async()=>{const t=answers.map(a=>`${a.q}\n${a.name}: ${a.text}`).join("\n\n"),r=await share({title:"So-Psy answers",text:t},t);
+  const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2),name:me,q:q.text,text};addAnswer(a);all({t:"a",...a});$("reply").value="";askAI({text})};
+$("export").onclick=async()=>{const t=answers.map(a=>`${a.q}\n${a.name}${a.ai?" (AI)":""}: ${a.text}`).join("\n\n"),r=await share({title:"So-Psy answers",text:t},t);
   $("export").textContent=r==="copied"?"Answers copied":r==="manual"?"Couldn't share. Copy them from the list.":"Share the saved answers"};
-$("mute").onclick=()=>{muted=!muted;mic.getAudioTracks().forEach(t=>t.enabled=!muted);$("mute").textContent=muted?"Unmute me":"Mute me";
+$("mute").onclick=()=>{muted=!muted;mic.getAudioTracks().forEach(t=>t.enabled=!muted&&!aiSpeaking);$("mute").textContent=muted?"Unmute me":"Mute me";
   $("mute").setAttribute("aria-pressed",muted);all({t:"hi",name:me,muted})};
 async function share(data,text){if(navigator.share)try{await navigator.share(data);return "shared"}catch(e){if(e.name==="AbortError")return "no"}
   try{await navigator.clipboard.writeText(text);return "copied"}catch{return "manual"}}
