@@ -32,6 +32,7 @@ label{font-weight:650;display:block;margin-bottom:6px}
 #people .talk b{border-color:var(--y);background:var(--y);color:var(--k)}
 #people.five{grid-template-columns:repeat(5,1fr);gap:6px}#people .ai b{border-style:dashed;border-color:var(--y)}
 #people span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#taping{border:2px solid var(--y);border-radius:14px;padding:10px 14px}
 #list{list-style:none;margin:0;padding:0;display:grid;gap:12px;overflow-wrap:anywhere}#list small{display:block;color:#cfc9b2;font-size:14px}
 </style></head><body><main>
 
@@ -39,10 +40,12 @@ label{font-weight:650;display:block;margin-bottom:6px}
   <div class="top"><h1>One question. A few people. Just talk.</h1>
     <p>You'll join a voice call with up to three others. A question gets it going, then it's yours.</p></div>
   <form class="body" id="join">
-    <p><strong>This is a test of So-Psy.</strong> The call isn't recorded. If you type an answer, everyone on the call sees it and whoever started the talk keeps a copy. Please keep private health details out of it. One rule: be nice.</p>
+    <p><strong>This is a test of So-Psy.</strong> Whoever started the talk can record it, and everyone sees a notice the whole time that's on. If you type an answer, everyone on the call sees it. Whoever started the talk keeps a copy of answers and questions. Please keep private health details out of it. One rule: be nice.</p>
     <p id="ainote" hidden><strong>There's an AI in the room,</strong> labeled as a digital individual. It doesn't listen to the call. It gets only your name and what you type or say with “Talk to the AI.” Cloudflare turns that into words and a reply.</p>
     <div><label for="name">What should people call you?</label>
       <input id="name" maxlength="20" autocomplete="given-name" required></div>
+    <div id="openrow" hidden><label for="open">Your opening question (optional)</label>
+      <input id="open" maxlength="140" autocomplete="off"></div>
     <button class="main" id="go">Join the talk</button>
     <p id="err" role="alert"></p>
     <p class="note">Your phone will ask to use the microphone so the others can hear you. Calls connect phone to phone through a free public connection service, so the service and the people on your call may see your internet address.</p>
@@ -52,7 +55,9 @@ label{font-weight:650;display:block;margin-bottom:6px}
 <section id="room" hidden>
   <div class="top" id="q"><h2 id="qt" aria-live="polite"></h2><p id="by"></p></div>
   <div class="body">
+    <p id="taping" role="status" hidden><strong>● This talk is being recorded.</strong> Leave any time if you'd rather not be.</p>
     <p id="status" role="status"></p>
+    <p id="blocked" role="status" hidden>Someone's phone is having trouble connecting. Ask them to switch to Wi-Fi and join again.</p>
     <ul id="people"></ul>
     <div class="two"><button class="main" id="next">Next question</button><button id="ask">Ask my own</button></div>
     <form id="own" hidden><label for="mine">Your question for the group</label>
@@ -62,17 +67,23 @@ label{font-weight:650;display:block;margin-bottom:6px}
     <form id="ans"><label for="reply">Type your answer (saved)</label>
       <div class="two" style="grid-template-columns:1fr auto"><input id="reply" maxlength="280" required autocomplete="off"><button class="main">Post</button></div></form>
     <ul id="list" aria-live="polite" aria-label="Answers"></ul>
-    <button id="export" hidden>Share the saved answers</button>
+    <button id="tape" hidden>Record this talk</button>
+    <button class="savetape" hidden>Save the recording</button>
+    <button id="export" hidden>Share answers and questions</button>
     <div class="two"><button id="mute" aria-pressed="false">Mute me</button><button id="invite">Invite people</button></div>
     <input id="link" readonly hidden aria-label="Invite link">
     <button id="aivoice" aria-pressed="true" hidden>AI voice on</button>
     <button id="leave">Leave</button>
+    <form id="bye" hidden><label for="take">One line before you go: what are you taking with you?</label>
+      <input id="take" maxlength="280" autocomplete="off"><div class="two" style="margin-top:10px"><button class="main">Share and leave</button><button type="button" id="skip">Just leave</button></div></form>
   </div>
 </section>
 
 <section id="end" hidden>
   <div class="top"><h2>What would you change?</h2><p>Your answer decides what gets built next.</p></div>
   <form class="body" id="fb">
+    <button type="button" class="savetape main" hidden>Save the recording</button>
+    <p class="note savenote" hidden>Save it before you close this page, or it's gone.</p>
     <div><label for="change">Say it straight</label><textarea id="change" rows="5" maxlength="1000" required></textarea></div>
     <button class="main">Send it back</button>
     <p id="sent" role="status" class="note">This opens your phone's share menu. Send it to whoever invited you. The app keeps no copy.</p>
@@ -83,7 +94,7 @@ label{font-weight:650;display:block;margin-bottom:6px}
 <script src="peerjs.min.js"></script>
 <script>{
 const $=i=>document.getElementById(i), SEATS=4;
-const DECK=["Pick one word to describe yourself. Why that one?","What rule would you be the last to break?","What are you better at than people would guess?","What do people always come to you for help with?","What small thing would you love to get sorted out?","What did you believe at 15 that you've dropped?","What could you talk about all day?","What's the best advice you ever ignored?","What's a lot harder than it looks?","What could you teach this group in five minutes?","What did you last change your mind about?","What would you take on if everyone here helped?"];
+const DECK=["If you could solve any major human problem, what would it be, and why?","Pick one word to describe yourself. Why that one?","What rule would you be the last to break?","What are you better at than people would guess?","What do people always come to you for help with?","What small thing would you love to get sorted out?","What did you believe at 15 that you've dropped?","What could you talk about all day?","What's the best advice you ever ignored?","What's a lot harder than it looks?","What could you teach this group in five minutes?","What did you last change your mind about?","What would you take on if everyone here helped?"];
 let code=location.hash.slice(1),host=false;
 if(!/^[a-z0-9]{12}$/.test(code)){
   code=[...crypto.getRandomValues(new Uint8Array(12))].map(n=>"abcdefghjkmnpqrstuvwxyz23456789"[n%31]).join("");
@@ -97,7 +108,9 @@ const clean=(v,n)=>typeof v==="string"?v.trim().slice(0,n):"";
 let ai=null,aiOn=true,aiBusy=false,aiSpeaking=false,rec=null;
 let peer,mic,seat=-1,me="",muted=false,ctx,timers=[],lock;
 let q={n:0,seat:0,text:DECK[0],by:""};
+let tape=null,tapeMix=null,stuck=0;const tapes=[];
 const links=new Map(); // seat -> {conn,call,audio,name,muted,heard,meter}
+const hi=()=>({t:"hi",name:me,muted,tape:!!tape});
 const show=s=>["start","room","end"].forEach(i=>$(i).hidden=i!==s);
 const say=(c,m)=>{if(c?.open)try{c.send(m)}catch{}};
 const all=m=>links.forEach(l=>say(l.conn,m));
@@ -121,15 +134,20 @@ function drawPeople(){
     if(li.children[1].textContent!==nm){li.children[0].textContent=(ai.name||"…")[0];li.children[1].textContent=nm;$("talk").textContent=rec?"Listening. Tap when done":ai.name?`Talk to ${ai.name}`:"Talk to the AI"}}
   const n=rows.filter(Boolean).length,t=n<2?ai?"It's you and the AI so far. Talk to it, or invite people.":"You're the first one here. Invite two or three people.":`${n} of you are here. Go ahead and talk.`;
   if($("status").textContent!==t)$("status").textContent=t;
+  $("taping").hidden=!tape&&![...links.values()].some(l=>l.tape);$("blocked").hidden=!stuck||Date.now()-stuck>45000;
 }
-function drawQ(){$("qt").textContent=q.text;$("by").textContent=q.by?`Asked by ${q.by}`:"Anyone can go first."}
+// Questions people write join the deck; the starter's phone keeps them for later talks
+let kept=[];if(host)try{kept=JSON.parse(localStorage.getItem("questions")||"[]");kept.forEach(k=>DECK.includes(k.text)||DECK.push(k.text))}catch{kept=[]}
+function keepQ(){if(!q.by||DECK.includes(q.text))return;DECK.push(q.text);
+  if(host&&kept.length<500){kept.push({text:q.text,by:q.by});try{localStorage.setItem("questions",JSON.stringify(kept))}catch{}drawAnswers()}}
+function drawQ(){keepQ();$("qt").textContent=q.text;$("by").textContent=q.by?`Asked by ${q.by}`:"Anyone can go first."}
 function addAnswer(a){
   const x={id:clean(a.id,40),name:clean(a.name,20)||"Guest",q:clean(a.q,140),text:clean(a.text,a.ai?600:280),ai:!!a.ai};
   if(!x.id||!x.text||answers.length>=300||answers.some(y=>y.id===x.id))return;
   answers.push(x);if(host)try{localStorage.setItem(KEY,JSON.stringify(answers))}catch{}
   drawAnswers();if(x.ai&&!a.old)sayAloud(x.text)}
 function drawAnswers(){$("list").replaceChildren(...answers.slice().reverse().map(a=>{const li=document.createElement("li"),sm=document.createElement("small");
-  sm.textContent=`${a.name}${a.ai?" (AI)":""}, on "${a.q}"`;li.append(a.text,sm);return li}));$("export").hidden=!host||!answers.length}
+  sm.textContent=`${a.name}${a.ai?" (AI)":""}, on "${a.q}"`;li.append(a.text,sm);return li}));$("export").hidden=!host||!(answers.length||kept.length)}
 function setQ(text,by){q={n:q.n+1,seat,text,by};drawQ();all({t:"q",...q})}
 
 function drop(s,c){const l=links.get(s);if(!l||(c&&l.conn!==c))return;links.delete(s);
@@ -138,10 +156,10 @@ function wire(conn,dialer){
   const s=seatOf(conn.peer);if(s<0||s===seat){conn.close();return}
   const old=links.get(s);if(old){if(old.conn.open&&Date.now()-old.heard<9000&&dialer){conn.close();return}drop(s)}
   const l={conn,name:"",muted:false,heard:Date.now()};links.set(s,l);
-  conn.on("open",()=>{l.heard=Date.now();say(conn,{t:"hi",name:me,muted});say(conn,{t:"q",...q});if(host)answers.forEach(a=>say(conn,{t:"a",...a,old:true}));if(ai?.name)say(conn,{t:"ai",name:ai.name,word:ai.word});
+  conn.on("open",()=>{l.heard=Date.now();stuck=0;say(conn,hi());say(conn,{t:"q",...q});if(host)answers.forEach(a=>say(conn,{t:"a",...a,old:true}));if(ai?.name)say(conn,{t:"ai",name:ai.name,word:ai.word});
     if(dialer)takeCall(s,peer.call(conn.peer,mic))});
   conn.on("data",m=>{l.heard=Date.now();if(!m||typeof m!=="object")return;
-    if(m.t==="hi"){l.name=clean(m.name,20)||"Guest";l.muted=!!m.muted}
+    if(m.t==="hi"){l.name=clean(m.name,20)||"Guest";l.muted=!!m.muted;l.tape=!!m.tape}
     if(m.t==="q"&&Number.isSafeInteger(m.n)&&m.n>=0&&m.n<1e6&&(m.n>q.n||(m.n===q.n&&s<q.seat))){
       const text=clean(m.text,140);if(text){q={n:m.n,seat:s,text,by:clean(m.by,20)};drawQ()}}
     if(m.t==="a")addAnswer(m);
@@ -153,12 +171,29 @@ function takeCall(s,call){const l=links.get(s);if(!l||!call)return;
   if(l.call&&l.call!==call)try{l.call.close()}catch{}
   l.call=call;
   call.on("stream",st=>{if(l.audio?.srcObject===st)return;l.audio?.remove();
-    const a=l.audio=document.createElement("audio");a.autoplay=true;a.playsInline=true;a.srcObject=st;document.body.append(a);
+    const a=l.audio=document.createElement("audio");a.autoplay=true;a.playsInline=true;a.srcObject=st;document.body.append(a);mixIn(st);
     a.play().catch(()=>addEventListener("pointerdown",()=>a.play().catch(()=>{}),{once:true}));l.meter=meter(st)});
 }
+// The recording: mixed and kept on the starter's own phone, never uploaded
+function mixIn(st){if(tapeMix)try{ctx.createMediaStreamSource(st).connect(tapeMix)}catch{}}
+function drawTape(){$("tape").hidden=!host||!window.MediaRecorder;$("tape").textContent=tape?"Stop recording":"Record this talk";
+  document.querySelectorAll(".savetape,.savenote").forEach(b=>b.hidden=!tapes.length)}
+function startTape(){try{
+    tapeMix=ctx.createMediaStreamDestination();const type=["audio/mp4","audio/webm"].find(t=>MediaRecorder.isTypeSupported(t))||"";
+    const r=new MediaRecorder(tapeMix.stream,{mimeType:type,audioBitsPerSecond:64000}),parts=[];
+    r.ondataavailable=e=>e.data.size&&parts.push(e.data);
+    r.onstop=()=>{if(tape===r){tape=null;tapeMix=null;all(hi())}
+      if(parts.length){const k=(r.mimeType||"audio/mp4").split(";")[0];tapes.push(new File(parts,`so-psy-talk-${tapes.length+1}.${k.includes("webm")?"webm":"m4a"}`,{type:k}))}drawTape()};
+    tape=r;all(hi());mixIn(mic);links.forEach(l=>l.audio&&mixIn(l.audio.srcObject));r.start(1000)
+  }catch{tape=tapeMix=null;all(hi());$("tape").textContent="This browser can't record";return}
+  drawTape()}
+$("tape").onclick=()=>tape?tape.stop():startTape();
+document.querySelectorAll(".savetape").forEach(b=>b.onclick=async()=>{
+  if(navigator.canShare?.({files:tapes}))try{await navigator.share({files:tapes});return}catch(e){if(e.name==="AbortError")return}
+  tapes.forEach(f=>{const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;a.click()})});
 function tick(){
   const now=Date.now();
-  links.forEach((l,s)=>{if(now-l.heard>16000)drop(s);else say(l.conn,{t:"hi",name:me,muted})});
+  links.forEach((l,s)=>{if(now-l.heard>16000){if(!l.conn.open)stuck=now;drop(s)}else say(l.conn,hi())});
   if(peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch{}
   else for(let s=0;s<seat;s++)if(!links.has(s)){const c=peer.connect(idOf(s),{reliable:true,serialization:"json"});if(c)wire(c,true)}
 }
@@ -210,7 +245,7 @@ const sit=s=>new Promise((ok,no)=>{
   p.on("connection",c=>{if(peer===p)wire(c,false)});
   p.on("call",c=>{const x=seatOf(c.peer);if(peer===p&&links.has(x)){c.answer(mic);takeCall(x,c)}else c.close()});
 });
-function stop(){try{SY?.cancel()}catch{}if(rec)try{rec.stop()}catch{}timers.forEach(clearInterval);timers=[];all({t:"bye"});[...links.keys()].forEach(s=>drop(s));
+function stop(){if(tape){const r=tape;tape=tapeMix=null;try{r.stop()}catch{}}stuck=0;try{SY?.cancel()}catch{}if(rec)try{rec.stop()}catch{}timers.forEach(clearInterval);timers=[];all({t:"bye"});[...links.keys()].forEach(s=>drop(s));
   peer?.destroy();mic?.getTracks().forEach(t=>t.stop());ctx?.close().catch(()=>{});lock?.release?.().catch(()=>{});
   peer=mic=ctx=lock=null;seat=-1}
 
@@ -223,8 +258,10 @@ $("join").onsubmit=async e=>{e.preventDefault();me=clean($("name").value,20);if(
     mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
     mine=meter(mic);muted=false;$("mute").textContent="Mute me";$("mute").setAttribute("aria-pressed","false");
     q={n:0,seat:SEATS,text:DECK[0],by:""};
+    const mineQ=host?clean($("open").value,140):"";if(host)try{localStorage.setItem("open:"+code,mineQ)}catch{}
+    if(mineQ)q={n:1,seat:0,text:mineQ,by:me};
     await sit(0);
-    show("room");drawQ();drawAnswers();drawPeople();tick();timers=[setInterval(tick,4000),setInterval(drawPeople,200)];
+    $("bye").hidden=true;$("leave").hidden=false;show("room");drawTape();drawQ();drawAnswers();drawPeople();tick();timers=[setInterval(tick,4000),setInterval(drawPeople,200)];
     aiReady.then(()=>{if(ai&&host&&links.size===0&&!answers.length)askAI()});
     navigator.wakeLock?.request("screen").then(l=>lock=l).catch(()=>{});
   }catch(x){stop();
@@ -238,16 +275,21 @@ $("ask").onclick=()=>{$("own").hidden=!$("own").hidden;if(!$("own").hidden)$("mi
 $("own").onsubmit=e=>{e.preventDefault();const t=clean($("mine").value,140);if(!t)return;setQ(t,me);askAI();$("mine").value="";$("own").hidden=true};
 $("ans").onsubmit=e=>{e.preventDefault();const text=clean($("reply").value,280);if(!text)return;
   const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2),name:me,q:q.text,text};addAnswer(a);all({t:"a",...a});$("reply").value="";askAI({text})};
-$("export").onclick=async()=>{const t=answers.map(a=>`${a.q}\n${a.name}${a.ai?" (AI)":""}: ${a.text}`).join("\n\n"),r=await share({title:"So-Psy answers",text:t},t);
-  $("export").textContent=r==="copied"?"Answers copied":r==="manual"?"Couldn't share. Copy them from the list.":"Share the saved answers"};
+$("export").onclick=async()=>{const t=answers.map(a=>`${a.q}\n${a.name}${a.ai?" (AI)":""}: ${a.text}`).concat(kept.length?["Questions people added:\n"+kept.map(k=>`${k.text} (${k.by})`).join("\n")]:[]).join("\n\n"),r=await share({title:"So-Psy answers",text:t},t);
+  $("export").textContent=r==="copied"?"Answers copied":r==="manual"?"Couldn't share. Copy them from the list.":"Share answers and questions"};
 $("mute").onclick=()=>{muted=!muted;mic.getAudioTracks().forEach(t=>t.enabled=!muted&&!aiSpeaking);$("mute").textContent=muted?"Unmute me":"Mute me";
-  $("mute").setAttribute("aria-pressed",muted);all({t:"hi",name:me,muted})};
+  $("mute").setAttribute("aria-pressed",muted);all(hi())};
 async function share(data,text){if(navigator.share)try{await navigator.share(data);return "shared"}catch(e){if(e.name==="AbortError")return "no"}
   try{await navigator.clipboard.writeText(text);return "copied"}catch{return "manual"}}
 $("invite").onclick=async()=>{const url=location.href,r=await share({title:"So-Psy Talk",text:"Come talk with us for a few minutes.",url},url);
   if(r==="copied"){$("invite").textContent="Link copied";setTimeout(()=>$("invite").textContent="Invite people",2500)}
   if(r==="manual"){$("link").hidden=false;$("link").value=url;$("link").select()}};
-$("leave").onclick=()=>{stop();show("end")};
+const go=()=>{stop();show("end")};
+$("leave").onclick=()=>{$("leave").hidden=true;$("bye").hidden=false;$("take").focus()};
+$("skip").onclick=go;
+$("bye").onsubmit=e=>{e.preventDefault();const text=clean($("take").value,280);if(!text)return go();
+  const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2),name:me,q:"What are you taking with you?",text};addAnswer(a);all({t:"a",...a});$("take").value="";setTimeout(go,500)};
+if(host){$("openrow").hidden=false;$("open").placeholder=DECK[0];try{$("open").value=localStorage.getItem("open:"+code)||""}catch{}}
 $("again").onclick=()=>show("start");
 $("fb").onsubmit=async e=>{e.preventDefault();const t="So-Psy test, what I'd change: "+$("change").value.trim(),r=await share({text:t},t);
   $("sent").textContent={shared:"Thank you.",copied:"Copied. Paste it in a text to whoever invited you.",no:"Not sent yet. Tap again when you're ready.",manual:"Select your answer above, copy it, and text it to whoever invited you."}[r]};
