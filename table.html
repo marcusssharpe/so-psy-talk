@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>So-Psy table</title>
+<style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-content:center;gap:16px;padding:24px;max-width:480px;margin:auto;background:#111;color:#fff8dc;font:18px/1.5 system-ui,-apple-system,sans-serif}h1{margin:0;font-size:30px;line-height:1.15;color:#ffd21f}p{margin:0}button{font:inherit;font-weight:650;min-height:54px;border-radius:14px;border:0;background:#ffd21f;color:#111;width:100%}[hidden]{display:none!important}</style></head><body>
+<h1 id="h">Opening your table…</h1>
+<div id="help" hidden><p style="margin-bottom:16px">If it didn't open here in the browser, copy the link, press and hold the address bar, and choose Paste and Go.</p><button id="c">Copy the link</button></div>
+<script>{
+// This page only forwards. An automatic forward stays in the browser; tapping a claude.ai link would open the Claude app instead
+const TO="https://claude.ai/artifact/84gx2vTyotAjfKjyufnLfj",$=i=>document.getElementById(i);
+const help=()=>{$("h").textContent="Your table";$("help").hidden=false};
+$("c").onclick=async()=>{try{await navigator.clipboard.writeText(TO);$("c").textContent="Copied"}catch{prompt("Copy this link:",TO)}};
+setTimeout(help,4000);addEventListener("pageshow",e=>e.persisted&&help());
+setTimeout(()=>location.assign(TO),700);
+}</script></body></html>
