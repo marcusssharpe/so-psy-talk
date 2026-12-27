@@ -178,6 +178,8 @@ function words(on,note=""){earOn=on;$("wordnote").textContent=note;$("wordnote")
 function heardMe(text){const now=Date.now(),part=talkLog.filter(x=>x[0]>(lineAt?lineAt-2000:now-5000)),m=part.filter(x=>x[1]).length,o=part.filter(x=>x[2]).length;lineAt=0;text=text.trim();
   // skip it when it was someone else's voice coming out of this phone's speaker
   if(!text||muted||aiSpeaking||rec||seat<0||(ctx?.state==="running"&&o&&(!m||o>m*3)))return;
+  // words were heard but the call's microphone picked up nothing: it has gone dead
+  if(ctx?.state==="running"&&part.length>5&&!m&&!o&&!miking&&Date.now()-micAt>8000){micCuts++;remic()}
   earFails=0;if(o>m)setTimeout(()=>{if(seat>=0&&!isTheirs(text))postMine(text)},2500);else postMine(text)}
 function postMine(text){while(text){let n=text.length<=280?text.length:text.lastIndexOf(" ",280);if(n<1)n=280;sendLine(text.slice(0,n),true);text=text.slice(n).trim()}}
 function listen(){if(!earOn||ear||muted||seat<0||document.hidden)return;
@@ -193,12 +195,31 @@ function listen(){if(!earOn||ear||muted||seat<0||document.hidden)return;
   e.onend=()=>{clearTimeout(wait);if(ear!==e)return;if(draft)heardMe(draft);ear=null;if(document.hidden)return;if(Date.now()-began<1500&&++earFails>6)return words(false,"Speech to text isn't working on this phone. You can still type.");
     if(earOn)setTimeout(listen,300)};
   try{e.start()}catch{ear=null;if(++earFails>6)words(false,"Speech to text couldn't start. You can still type.");else setTimeout(listen,500)}}
-function startWords(){talkLog=[];theirs=[];lineAt=earFails=micCuts=tapTries=0;const track=mic.getAudioTracks()[0];
-  // the microphone cut out: stop listening, let the call recover, then try again. Give up after the third time
-  track.onmute=()=>{if(!earOn||document.hidden)return;if(++micCuts>2)return words(false,"Your spoken words stopped showing here because that kept interrupting your microphone. People can still hear you, and you can type.");
-    words(false);const back=()=>{if(seat<0||earOn||mic?.getAudioTracks()[0]!==track)return;if(track.muted)return setTimeout(back,1000);words(true)};setTimeout(back,1500)};
+const MIC={audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}};
+// The microphone died mid-call (phones do this when sound starts playing or another app takes it): open it again and hand it to every call
+let miking=false,micAt=0,quietSince=0,cut=false;
+async function remic(){if(miking||seat<0||document.hidden||Date.now()-micAt<8000)return;miking=true;micAt=Date.now();const c=ctx,was=earOn||cut;
+  if(was)words(false);
+  try{const m=await navigator.mediaDevices.getUserMedia(MIC);if(ctx!==c||!c){m.getTracks().forEach(t=>t.stop());return}
+    const old=mic,t=m.getAudioTracks()[0];t.enabled=!muted&&!aiSpeaking;mic=m;mine=meter(m);mineSoft=meter(m,4,8192);quietSince=0;
+    links.forEach(l=>l.call?.peerConnection?.getSenders().filter(x=>x.track?.kind==="audio").forEach(x=>x.replaceTrack(t).catch(()=>{})));
+    old?.getTracks().forEach(x=>{x.onmute=null;x.stop()});guardMic();cut=false;
+    if(was&&micCuts<=2)setTimeout(()=>{if(seat>=0&&mic===m)words(true)},1500);
+  }catch{}finally{miking=false}}
+function checkSound(){const t=mic?.getAudioTracks()[0],now=Date.now();if(document.hidden||!t)return;
+  quietSince=t.muted?quietSince||now:0;if(t.readyState==="ended"||(quietSince&&now-quietSince>3000))remic();
+  if(ctx.state!=="running")ctx.resume().catch(()=>{});
+  links.forEach((l,s)=>{if(l.audio?.paused)l.audio.play().catch(()=>{});
+    // typing gets through but the voice line is down: call them again
+    if(l.dialer&&l.conn.open&&now-l.callAt>10000&&l.call?.peerConnection?.connectionState!=="connected")takeCall(s,peer.call(l.conn.peer,mic))})}
+addEventListener("pointerup",()=>links.forEach(l=>{if(l.audio?.paused)l.audio.play().catch(()=>{})}));
+function startWords(){talkLog=[];theirs=[];lineAt=earFails=micCuts=tapTries=micAt=quietSince=0;cut=false;guardMic();
   if(!SR)words(false,"This browser can't turn speech into text. You can still type.");
   else if(ANDROID)words(false,"On Android, your spoken words don't show here yet, because that can cut your sound. People can still hear you, and you can type.");else words(true)}
+function guardMic(){const track=mic.getAudioTracks()[0];
+  // the microphone cut out: stop listening, let the call recover, then try again. Give up after the third time
+  track.onmute=()=>{if(!earOn||document.hidden)return;if(++micCuts>2)return words(false,"Your spoken words stopped showing here because that kept interrupting your microphone. People can still hear you, and you can type.");
+    words(false);cut=true;const back=()=>{if(seat<0||earOn||mic?.getAudioTracks()[0]!==track)return;if(track.muted)return setTimeout(back,1000);cut=false;words(true)};setTimeout(back,1500)}}
 // Leaving the page (to text someone the link, say) stops speech to text on phones. Coming back always starts it fresh
 function freshEar(){const e=ear;ear=null;try{e?.abort()}catch{}setTimeout(()=>{if(earOn)listen()},300)}
 document.addEventListener("visibilitychange",()=>{if(seat<0||!SR||ANDROID)return;
@@ -212,7 +233,7 @@ function drop(s,c){const l=links.get(s);if(!l||(c&&l.conn!==c))return;links.dele
 function wire(conn,dialer){
   const s=seatOf(conn.peer);if(s<0||s===seat){conn.close();return}
   const old=links.get(s);if(old){if(old.conn.open&&Date.now()-old.heard<9000&&dialer){conn.close();return}drop(s)}
-  const l={conn,name:"",muted:false,heard:Date.now()};links.set(s,l);
+  const l={conn,dialer,callAt:0,name:"",muted:false,heard:Date.now()};links.set(s,l);
   conn.on("open",()=>{l.heard=Date.now();stuck=0;say(conn,hi());say(conn,{t:"q",...q});answers.forEach(a=>say(conn,{t:"a",...a,old:true}));if(ai?.name)say(conn,{t:"ai",name:ai.name,word:ai.word});
     if(dialer)takeCall(s,peer.call(conn.peer,mic))});
   conn.on("data",m=>{l.heard=Date.now();if(!m||typeof m!=="object")return;
@@ -226,13 +247,22 @@ function wire(conn,dialer){
 }
 function takeCall(s,call){const l=links.get(s);if(!l||!call)return;
   if(l.call&&l.call!==call)try{l.call.close()}catch{}
-  l.call=call;
+  l.call=call;l.callAt=Date.now();
   call.on("stream",st=>{if(l.audio?.srcObject===st)return;l.audio?.remove();
     const a=l.audio=document.createElement("audio");a.autoplay=true;a.playsInline=true;a.srcObject=st;document.body.append(a);
     a.play().catch(()=>addEventListener("pointerdown",()=>a.play().catch(()=>{}),{once:true}));l.meter=meter(st)});
 }
+// Someone took this phone's seat while it was away (texting the link, say): move to the next open seat and rejoin everyone from there
+let moving=false;
+async function reseat(){if(moving||seat<0)return;moving=true;const held=ctx,old=peer;
+  all({t:"bye"});[...links.keys()].forEach(s=>drop(s));old.destroy();
+  try{await sit(0);if(ctx!==held){peer.destroy();if(!ctx){peer=null;seat=-1}}else drawPeople()}
+  catch(x){if(x.message==="full"&&ctx===held){stop();show("start");$("err").textContent="This talk filled up while you were away. Try again when someone leaves."}}
+  finally{moving=false}
+  if(seat>=0)tick()}
 function tick(){
-  const now=Date.now();
+  if(moving||seat<0)return;if(peer.destroyed)return void reseat();
+  checkSound();const now=Date.now();
   links.forEach((l,s)=>{if(now-l.heard>16000){if(!l.conn.open)stuck=now;drop(s)}else say(l.conn,hi())});
   if(peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch{}
   else for(let s=0;s<seat;s++)if(!links.has(s)){const c=peer.connect(idOf(s),{reliable:true,serialization:"json"});if(c)wire(c,true)}
@@ -280,7 +310,7 @@ const sit=s=>new Promise((ok,no)=>{
   p.on("open",()=>{if(!done){done=true;clearTimeout(t);peer=p;seat=s;ok()}});
   p.on("error",e=>{
     if(e.type==="peer-unavailable"){const x=[...Array(SEATS).keys()].find(i=>e.message.endsWith(idOf(i)));const l=links.get(x);if(l&&!l.conn.open)drop(x);return}
-    if(done)return;done=true;clearTimeout(t);p.destroy();
+    if(done){if(e.type==="unavailable-id"&&peer===p)reseat();return}done=true;clearTimeout(t);p.destroy();
     e.type==="unavailable-id"?sit(s+1).then(ok,no):no(new Error("net"))});
   p.on("connection",c=>{if(peer===p)wire(c,false)});
   p.on("call",c=>{const x=seatOf(c.peer);if(peer===p&&links.has(x)){c.answer(mic);takeCall(x,c)}else c.close()});
@@ -295,7 +325,7 @@ $("join").onsubmit=async e=>{e.preventDefault();me=clean($("name").value,20);if(
     try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;SY?.speak(u)}catch{}
     ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume();
     if(!navigator.mediaDevices?.getUserMedia)throw new Error("browser");
-    mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    mic=await navigator.mediaDevices.getUserMedia(MIC);
     mine=meter(mic);mineSoft=meter(mic,4,8192);muted=false;
     q={n:0,seat:SEATS,text:DECK[0],by:""};
     const mineQ=host?clean($("open").value,140):"";if(host)try{localStorage.setItem("open:"+code,mineQ)}catch{}
