@@ -127,7 +127,7 @@ const all=m=>links.forEach(l=>say(l.conn,m));
 
 function meter(stream,min=9,size=512){try{const a=ctx.createAnalyser();a.fftSize=size;ctx.createMediaStreamSource(stream).connect(a);
   const d=new Uint8Array(size);return()=>{a.getByteTimeDomainData(d);return Math.max(...d)-128>min}}catch{return()=>false}}
-let mine=()=>false,mineSoft=()=>false; // mineSoft also catches a quiet voice
+let loud=[],mine=()=>false,mineSoft=()=>false; // mineSoft also catches a quiet voice
 
 function drawPeople(){
   const rows=[...Array(SEATS).keys()].map(s=>s===seat?{name:me+" (you)",muted,talk:!muted&&mine()}:
@@ -135,6 +135,7 @@ function drawPeople(){
   const ul=$("people");
   while(ul.children.length<SEATS){const li=document.createElement("li"),bt=document.createElement("button");bt.type="button";bt.ariaLabel="Open seat. Invite someone";bt.onclick=openCard;li.append(document.createElement("b"),document.createElement("span"),bt);ul.append(li)}
   talkLog.push([Date.now(),!muted&&mineSoft(),rows.some((r,i)=>i!==seat&&r?.talk)]);if(talkLog.length>300)talkLog.shift();
+  if(rows[seat]?.talk)loud.push(Date.now());loud=loud.filter(t=>t>lastWord);if(ear&&earOn&&loud.length>30){loud=[];freshEar()}
   rows.forEach((r,i)=>{const li=ul.children[i],c=r?(r.talk?"in talk":"in"):"open",
       a=r?(r.name[0]||"?").toUpperCase():"+",b=r?(r.muted?r.name+", muted":r.name):"Invite";
     if(li.className!==c)li.className=c;li.children[2].hidden=!!r;
@@ -170,7 +171,7 @@ L.onscroll=()=>{if(atEnd())$("newest").hidden=true};$("newest").onclick=()=>sett
 function sendLine(text,said=false,about=q.text,ask=false){const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2),name:me,q:about,text,said,ask};addAnswer(a);all({t:"a",...a})}
 // Each phone turns only its own speaker into text. The call always comes first: if this disturbs the microphone, it switches itself off
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition,ANDROID=/Android/i.test(navigator.userAgent);
-let ear=null,earOn=false,earFails=0,talkLog=[],lineAt=0,micCuts=0,tapTries=0,theirs=[];
+let ear=null,earOn=false,earFails=0,talkLog=[],lineAt=0,micCuts=0,tapTries=0,lastWord=0,theirs=[];
 const bag=t=>t.toLowerCase().match(/[\p{L}\p{N}']+/gu)||[],isTheirs=t=>{const w=bag(t);return theirs.some(x=>Date.now()-x.at<12000&&w.filter(y=>x.w.has(y)).length>=w.length*.6)};
 function words(on,note=""){earOn=on;$("wordnote").textContent=note;$("wordnote").hidden=!note;
   if(on)listen();else{const e=ear;ear=null;try{e?.abort()}catch{}}}
@@ -179,25 +180,31 @@ function heardMe(text){const now=Date.now(),part=talkLog.filter(x=>x[0]>(lineAt?
   if(!text||muted||aiSpeaking||rec||seat<0||(ctx?.state==="running"&&o&&(!m||o>m*3)))return;
   earFails=0;if(o>m)setTimeout(()=>{if(seat>=0&&!isTheirs(text))postMine(text)},2500);else postMine(text)}
 function postMine(text){while(text){let n=text.length<=280?text.length:text.lastIndexOf(" ",280);if(n<1)n=280;sendLine(text.slice(0,n),true);text=text.slice(n).trim()}}
-function listen(){if(!earOn||ear||muted||seat<0)return;
-  const e=ear=new SR();let done=0,wait,draft="",began=Date.now();e.lang=navigator.language||"en-US";e.continuous=true;e.interimResults=true;
-  e.onresult=v=>{if(ear!==e)return;clearTimeout(wait);draft="";lineAt=lineAt||Date.now();
+function listen(){if(!earOn||ear||muted||seat<0||document.hidden)return;
+  const e=ear=new SR();let done=0,wait,draft="",began=lastWord=Date.now();e.lang=navigator.language||"en-US";e.continuous=true;e.interimResults=true;
+  e.onresult=v=>{if(ear!==e)return;lastWord=Date.now();clearTimeout(wait);draft="";lineAt=lineAt||Date.now();
     for(let i=done;i<v.results.length;i++){const t=v.results[i][0].transcript;if(v.results[i].isFinal){heardMe(t);done=i+1;draft=""}else draft+=t}
     // some phones never mark a line finished, so a pause finishes it
     if(draft)wait=setTimeout(()=>{const t=draft;draft="";if(ear===e){heardMe(t);try{e.abort()}catch{}}},2200)};
-  e.onerror=v=>{if(ear===e&&["not-allowed","service-not-allowed","language-not-supported","audio-capture"].includes(v.error)){
+  e.onerror=v=>{if(ear===e&&!document.hidden&&["not-allowed","service-not-allowed","language-not-supported","audio-capture"].includes(v.error)){
     // some phones only allow this right after a tap, so the next tap anywhere tries again
     if(v.error!=="language-not-supported"&&tapTries++<2)addEventListener("pointerup",()=>{if(!earOn&&seat>=0)words(true)},{once:true});
     words(false,"Your browser didn't allow speech to text, so your spoken words won't show here. Tap the screen to try again. If that doesn't help, check that Dictation is on in your phone's settings.")}};
-  e.onend=()=>{clearTimeout(wait);if(ear!==e)return;if(draft)heardMe(draft);ear=null;if(Date.now()-began<1500&&++earFails>6)return words(false,"Speech to text isn't working on this phone. You can still type.");
+  e.onend=()=>{clearTimeout(wait);if(ear!==e)return;if(draft)heardMe(draft);ear=null;if(document.hidden)return;if(Date.now()-began<1500&&++earFails>6)return words(false,"Speech to text isn't working on this phone. You can still type.");
     if(earOn)setTimeout(listen,300)};
   try{e.start()}catch{ear=null;if(++earFails>6)words(false,"Speech to text couldn't start. You can still type.");else setTimeout(listen,500)}}
 function startWords(){talkLog=[];theirs=[];lineAt=earFails=micCuts=tapTries=0;const track=mic.getAudioTracks()[0];
   // the microphone cut out: stop listening, let the call recover, then try again. Give up after the third time
-  track.onmute=()=>{if(!earOn)return;if(++micCuts>2)return words(false,"Your spoken words stopped showing here because that kept interrupting your microphone. People can still hear you, and you can type.");
+  track.onmute=()=>{if(!earOn||document.hidden)return;if(++micCuts>2)return words(false,"Your spoken words stopped showing here because that kept interrupting your microphone. People can still hear you, and you can type.");
     words(false);const back=()=>{if(seat<0||earOn||mic?.getAudioTracks()[0]!==track)return;if(track.muted)return setTimeout(back,1000);words(true)};setTimeout(back,1500)};
   if(!SR)words(false,"This browser can't turn speech into text. You can still type.");
   else if(ANDROID)words(false,"On Android, your spoken words don't show here yet, because that can cut your sound. People can still hear you, and you can type.");else words(true)}
+// Leaving the page (to text someone the link, say) stops speech to text on phones. Coming back always starts it fresh
+function freshEar(){const e=ear;ear=null;try{e?.abort()}catch{}setTimeout(()=>{if(earOn)listen()},300)}
+document.addEventListener("visibilitychange",()=>{if(seat<0||!SR||ANDROID)return;
+  if(document.hidden){const e=ear;ear=null;try{e?.abort()}catch{}return}
+  ctx?.resume?.().catch(()=>{});earFails=micCuts=tapTries=0;const track=mic?.getAudioTracks()[0];
+  const back=n=>{if(seat<0||document.hidden||mic?.getAudioTracks()[0]!==track)return;if(track.muted&&n<20)return setTimeout(back,500,n+1);earOn=true;$("wordnote").hidden=true;freshEar()};setTimeout(back,500,0)});
 function setQ(text,by){q={n:q.n+1,seat,text,by};drawQ();all({t:"q",...q})}
 
 function drop(s,c){const l=links.get(s);if(!l||(c&&l.conn!==c))return;links.delete(s);
