@@ -66,6 +66,7 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
   <div class="body">
     <p id="taping">There's a transcript of this conversation. Not okay with that? Just close the page.</p>
     <div id="feed"><ul id="list" role="log" tabindex="0" aria-label="The conversation so far"></ul><button type="button" class="main" id="newest" hidden>Newest ↓</button></div>
+    <p id="wordnote" role="status" class="note" hidden></p>
     <form id="ans"><label for="reply">Or type it</label>
       <div class="two" style="grid-template-columns:1fr auto"><input id="reply" maxlength="280" required autocomplete="off"><button class="main">Post</button></div></form>
     <p id="status" role="status"></p>
@@ -80,7 +81,7 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
     <p id="sharednote" role="status" class="note" hidden></p>
     <button id="export" hidden>Share the conversation</button>
     <button id="save" hidden>Download the transcript</button>
-    <p id="wordnote" role="status" class="note" hidden></p>
+    <p id="savenote" role="status" class="note" hidden></p>
     <button id="aivoice" aria-pressed="true" hidden>AI voice on</button>
   </div>
 </section>
@@ -119,16 +120,16 @@ const show=s=>["start","room"].forEach(i=>$(i).hidden=i!==s);
 const say=(c,m)=>{if(c?.open)try{c.send(m)}catch{}};
 const all=m=>links.forEach(l=>say(l.conn,m));
 
-function meter(stream){try{const a=ctx.createAnalyser();a.fftSize=512;ctx.createMediaStreamSource(stream).connect(a);
-  const d=new Uint8Array(512);return()=>{a.getByteTimeDomainData(d);return Math.max(...d)-128>9}}catch{return()=>false}}
-let mine=()=>false;
+function meter(stream,min=9,size=512){try{const a=ctx.createAnalyser();a.fftSize=size;ctx.createMediaStreamSource(stream).connect(a);
+  const d=new Uint8Array(size);return()=>{a.getByteTimeDomainData(d);return Math.max(...d)-128>min}}catch{return()=>false}}
+let mine=()=>false,mineSoft=()=>false; // mineSoft also catches a quiet voice
 
 function drawPeople(){
   const rows=[...Array(SEATS).keys()].map(s=>s===seat?{name:me+" (you)",muted,talk:!muted&&mine()}:
     links.get(s)?.conn.open?{...links.get(s),talk:links.get(s).meter?.()}:null);
   const ul=$("people");
   while(ul.children.length<SEATS){const li=document.createElement("li"),bt=document.createElement("button");bt.type="button";bt.ariaLabel="Open seat. Invite someone";bt.onclick=openCard;li.append(document.createElement("b"),document.createElement("span"),bt);ul.append(li)}
-  talkLog.push([Date.now(),!!rows[seat]?.talk,rows.some((r,i)=>i!==seat&&r?.talk)]);if(talkLog.length>300)talkLog.shift();
+  talkLog.push([Date.now(),!muted&&mineSoft(),rows.some((r,i)=>i!==seat&&r?.talk)]);if(talkLog.length>300)talkLog.shift();
   rows.forEach((r,i)=>{const li=ul.children[i],c=r?(r.talk?"in talk":"in"):"open",
       a=r?(r.name[0]||"?").toUpperCase():"+",b=r?(r.muted?r.name+", muted":r.name):"Invite";
     if(li.className!==c)li.className=c;li.children[2].hidden=!!r;
@@ -164,24 +165,32 @@ L.onscroll=()=>{if(atEnd())$("newest").hidden=true};$("newest").onclick=()=>sett
 function sendLine(text,said=false,about=q.text,ask=false){const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2),name:me,q:about,text,said,ask};addAnswer(a);all({t:"a",...a})}
 // Each phone turns only its own speaker into text. The call always comes first: if this disturbs the microphone, it switches itself off
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition,ANDROID=/Android/i.test(navigator.userAgent);
-let ear=null,earOn=false,earFails=0,talkLog=[],lineAt=0;
+let ear=null,earOn=false,earFails=0,talkLog=[],lineAt=0,micCuts=0,tapTries=0,theirs=[];
+const bag=t=>t.toLowerCase().match(/[\p{L}\p{N}']+/gu)||[],isTheirs=t=>{const w=bag(t);return theirs.some(x=>Date.now()-x.at<12000&&w.filter(y=>x.w.has(y)).length>=w.length*.6)};
 function words(on,note=""){earOn=on;$("wordnote").textContent=note;$("wordnote").hidden=!note;
   if(on)listen();else{const e=ear;ear=null;try{e?.abort()}catch{}}}
-function heardMe(text){const now=Date.now(),part=talkLog.filter(x=>x[0]>(lineAt?lineAt-1200:now-5000)),m=part.filter(x=>x[1]).length,o=part.filter(x=>x[2]).length;lineAt=0;text=text.trim();
+function heardMe(text){const now=Date.now(),part=talkLog.filter(x=>x[0]>(lineAt?lineAt-2000:now-5000)),m=part.filter(x=>x[1]).length,o=part.filter(x=>x[2]).length;lineAt=0;text=text.trim();
   // skip it when it was someone else's voice coming out of this phone's speaker
-  if(!text||muted||aiSpeaking||rec||seat<0||(ctx?.state==="running"&&(!m||o>m*3)))return;
-  earFails=0;while(text){let n=text.length<=280?text.length:text.lastIndexOf(" ",280);if(n<1)n=280;sendLine(text.slice(0,n),true);text=text.slice(n).trim()}}
+  if(!text||muted||aiSpeaking||rec||seat<0||(ctx?.state==="running"&&o&&(!m||o>m*3)))return;
+  earFails=0;if(o>m)setTimeout(()=>{if(seat>=0&&!isTheirs(text))postMine(text)},2500);else postMine(text)}
+function postMine(text){while(text){let n=text.length<=280?text.length:text.lastIndexOf(" ",280);if(n<1)n=280;sendLine(text.slice(0,n),true);text=text.slice(n).trim()}}
 function listen(){if(!earOn||ear||muted||seat<0)return;
   const e=ear=new SR();let done=0,wait,draft="",began=Date.now();e.lang=navigator.language||"en-US";e.continuous=true;e.interimResults=true;
   e.onresult=v=>{if(ear!==e)return;clearTimeout(wait);draft="";lineAt=lineAt||Date.now();
     for(let i=done;i<v.results.length;i++){const t=v.results[i][0].transcript;if(v.results[i].isFinal){heardMe(t);done=i+1;draft=""}else draft+=t}
     // some phones never mark a line finished, so a pause finishes it
     if(draft)wait=setTimeout(()=>{const t=draft;draft="";if(ear===e){heardMe(t);try{e.abort()}catch{}}},2200)};
-  e.onerror=v=>{if(ear===e&&["not-allowed","service-not-allowed","language-not-supported","audio-capture"].includes(v.error))words(false,"Your browser didn't allow speech to text, so your spoken words won't show here. People can still hear you, and you can type.")};
+  e.onerror=v=>{if(ear===e&&["not-allowed","service-not-allowed","language-not-supported","audio-capture"].includes(v.error)){
+    // some phones only allow this right after a tap, so the next tap anywhere tries again
+    if(v.error!=="language-not-supported"&&tapTries++<2)addEventListener("pointerup",()=>{if(!earOn&&seat>=0)words(true)},{once:true});
+    words(false,"Your browser didn't allow speech to text, so your spoken words won't show here. Tap the screen to try again. If that doesn't help, check that Dictation is on in your phone's settings.")}};
   e.onend=()=>{clearTimeout(wait);if(ear!==e)return;if(draft)heardMe(draft);ear=null;if(Date.now()-began<1500&&++earFails>6)return words(false,"Speech to text isn't working on this phone. You can still type.");
     if(earOn)setTimeout(listen,300)};
   try{e.start()}catch{ear=null;if(++earFails>6)words(false,"Speech to text couldn't start. You can still type.");else setTimeout(listen,500)}}
-function startWords(){talkLog=[];lineAt=earFails=0;mic.getAudioTracks()[0].onmute=()=>{if(earOn)words(false,"Your spoken words stopped showing here because that interrupted your microphone. People can still hear you, and you can type.")};
+function startWords(){talkLog=[];theirs=[];lineAt=earFails=micCuts=tapTries=0;const track=mic.getAudioTracks()[0];
+  // the microphone cut out: stop listening, let the call recover, then try again. Give up after the third time
+  track.onmute=()=>{if(!earOn)return;if(++micCuts>2)return words(false,"Your spoken words stopped showing here because that kept interrupting your microphone. People can still hear you, and you can type.");
+    words(false);const back=()=>{if(seat<0||earOn||mic?.getAudioTracks()[0]!==track)return;if(track.muted)return setTimeout(back,1000);words(true)};setTimeout(back,1500)};
   if(!SR)words(false,"This browser can't turn speech into text. You can still type.");
   else if(ANDROID)words(false,"On Android, your spoken words don't show here yet, because that can cut your sound. People can still hear you, and you can type.");else words(true)}
 function setQ(text,by){q={n:q.n+1,seat,text,by};drawQ();all({t:"q",...q})}
@@ -198,7 +207,7 @@ function wire(conn,dialer){
     if(m.t==="hi"){l.name=clean(m.name,20)||"Guest";l.muted=!!m.muted;}
     if(m.t==="q"&&Number.isSafeInteger(m.n)&&m.n>=0&&m.n<1e6&&(m.n>q.n||(m.n===q.n&&s<q.seat))){
       const text=clean(m.text,140);if(text){q={n:m.n,seat:s,text,by:clean(m.by,20)};drawQ()}}
-    if(m.t==="a")addAnswer(m);
+    if(m.t==="a"){if(m.said&&!m.old){theirs.push({at:Date.now(),w:new Set(bag(clean(m.text,280)))});if(theirs.length>20)theirs.shift()}addAnswer(m)}
     if(m.t==="ai"&&ai&&!ai.name){ai.name=clean(m.name,20);ai.word=clean(m.word,20)}
     if(m.t==="bye")drop(s,conn)});
   conn.on("close",()=>drop(s,conn));conn.on("error",()=>drop(s,conn));
@@ -275,7 +284,7 @@ $("join").onsubmit=async e=>{e.preventDefault();me=clean($("name").value,20);if(
     ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume();
     if(!navigator.mediaDevices?.getUserMedia)throw new Error("browser");
     mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
-    mine=meter(mic);muted=false;
+    mine=meter(mic);mineSoft=meter(mic,4,8192);muted=false;
     q={n:0,seat:SEATS,text:DECK[0],by:""};
     const mineQ=host?clean($("open").value,140):"";if(host)try{localStorage.setItem("open:"+code,mineQ)}catch{}
     if(mineQ)q={n:1,seat:0,text:mineQ,by:me};
@@ -294,7 +303,13 @@ $("own").onsubmit=e=>{e.preventDefault();const t=clean($("mine").value,140);if(!
 $("ans").onsubmit=e=>{e.preventDefault();const text=clean($("reply").value,280);if(!text)return;
   sendLine(text);settle(true);$("reply").value="";askAI({text})};
 const transcript=()=>answers.map((a,i)=>a.ask?`\n${a.name} asked: ${a.text}\n`:`${a.q===answers[i-1]?.q?"":"\n"+a.q+"\n"}${a.name}${a.ai?" (AI)":""}: ${a.text}`).concat(kept.length?["\nQuestions people added:\n"+kept.map(k=>`${k.text} (${k.by})`).join("\n")]:[]).join("\n").trim();
-$("save").onclick=()=>{const a=document.createElement("a"),u=URL.createObjectURL(new Blob([transcript()],{type:"text/plain;charset=utf-8"}));a.href=u;a.download="so-psy-transcript.txt";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
+// Phones: a plain download can fail without a word, so hand the file to the phone's own menu, which has Save to Files
+$("save").onclick=async()=>{const d=new Date(),two=n=>String(n).padStart(2,"0"),name=`so-psy-transcript-${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.txt`;
+  const file=new File([transcript()],name,{type:"text/plain"}),note=t=>{$("savenote").textContent=t;$("savenote").hidden=false};
+  if(matchMedia("(pointer:coarse)").matches&&navigator.canShare?.({files:[file]}))try{note("Pick Save to Files in the menu.");await navigator.share({files:[file]});return note(`Done. If you picked Save to Files, look for ${name}.`)}
+    catch(e){if(e.name==="AbortError")return note("Not saved yet. Tap Download the transcript to try again.")}
+  const a=document.createElement("a"),u=URL.createObjectURL(file);a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+  note(`Look for ${name} in your downloads. If it isn't there, use Share the conversation.`)};
 $("export").onclick=async()=>{const t=transcript(),r=await share({title:"So-Psy Talk",text:t},t);
   $("export").textContent=r==="copied"?"Conversation copied":r==="manual"?"Couldn't share. Copy it from the screen.":"Share the conversation"};
 // A small AI, downloaded on the first tap, compares what different people said. The answer goes into the conversation for everyone
