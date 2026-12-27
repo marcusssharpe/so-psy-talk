@@ -34,8 +34,8 @@ label{font-weight:650;display:block;margin-bottom:6px}
 #people span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #taping{border:2px solid var(--y);border-radius:14px;padding:10px 14px}
 #feed{position:relative}
-#list{list-style:none;margin:0;padding:12px 14px;height:34vh;min-height:190px;overflow-y:auto;overscroll-behavior:contain;border:2px solid #444;border-radius:14px;overflow-wrap:anywhere}
-#list li+li{margin-top:10px}#list b{color:var(--y)}#list .mark{color:#cfc9b2;font-size:14px;border-top:1px solid #444;padding-top:8px}#list .mark:first-child{border:0;padding:0}
+#list{list-style:none;margin:0;padding:12px 14px;height:34vh;max-height:none;min-height:190px;overflow-y:auto;overscroll-behavior:contain;border:2px solid #444;border-radius:14px;overflow-wrap:anywhere}
+.lines{list-style:none;padding:0;max-height:55vh;overflow-y:auto;overflow-wrap:anywhere}.lines li+li{margin-top:10px}.lines b{color:var(--y)}.lines .mark{color:#cfc9b2;font-size:14px;border-top:1px solid #444;padding-top:8px}.lines .mark:first-child{border:0;padding:0}
 #list:empty::before{content:"What people say and type shows up here.";color:#cfc9b2}
 #newest{position:absolute;right:12px;bottom:12px;width:auto;min-height:44px;padding:6px 14px}
 #people li{position:relative}#people .open b{border-style:dashed;border-color:var(--y);color:var(--y)}
@@ -49,7 +49,7 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
     <p>You'll join a voice call with up to three others. A question gets it going, then it's yours.</p></div>
   <form class="body" id="join">
     <p><strong>Is it okay if there's a transcript of this conversation?</strong> This is a test of So-Psy. We'll learn from the transcript, and an AI may help us read it. It's just for us: we won't sell it or share it outside So-Psy. If it's okay, join. If not, just close the page.</p>
-    <p>What you say and type shows up as text for everyone on the call, and any of them can keep a copy. Your browser turns your speech into text, and may use Apple, Google or Microsoft to do it. Please keep private health details out of it. One rule: be nice.</p>
+    <p>What you say and type shows up as text for everyone on the call, and the transcript stays in the browser of everyone who joins, so they can open it again. Your browser turns your speech into text, and may use Apple, Google or Microsoft to do it. Please keep private health details out of it. One rule: be nice.</p>
     <p id="ainote" hidden><strong>There's an AI in the room,</strong> labeled as a digital individual. It doesn't listen to the call. It gets only your name and what you type or say with “Talk to the AI.” Cloudflare turns that into words and a reply.</p>
     <div><label for="name">What should people call you?</label>
       <input id="name" maxlength="20" autocomplete="given-name" required></div>
@@ -59,13 +59,14 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
     <p id="err" role="alert"></p>
     <p class="note">Your phone will ask to use the microphone so the others can hear you. Calls connect phone to phone through a free public connection service, so the service and the people on your call may see your internet address.</p>
   </form>
+  <div class="body" id="talks" style="padding-top:0" hidden><h2>Your past talks</h2></div>
 </section>
 
 <section id="room" hidden>
   <div class="top" id="q"><h2 id="qt" aria-live="polite"></h2><p id="by"></p></div>
   <div class="body">
     <p id="taping">There's a transcript of this conversation. Not okay with that? Just close the page.</p>
-    <div id="feed"><ul id="list" role="log" tabindex="0" aria-label="The conversation so far"></ul><button type="button" class="main" id="newest" hidden>Newest ↓</button></div>
+    <div id="feed"><ul id="list" class="lines" role="log" tabindex="0" aria-label="The conversation so far"></ul><button type="button" class="main" id="newest" hidden>Newest ↓</button></div>
     <p id="wordnote" role="status" class="note" hidden></p>
     <form id="ans"><label for="reply">Or type it</label>
       <div class="two" style="grid-template-columns:1fr auto"><input id="reply" maxlength="280" required autocomplete="off"><button class="main">Post</button></div></form>
@@ -80,8 +81,6 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
     <button id="shared" class="main" hidden>Ask AI for shared interests</button>
     <p id="sharednote" role="status" class="note" hidden></p>
     <button id="export" hidden>Share the conversation</button>
-    <button id="save" hidden>Download the transcript</button>
-    <p id="savenote" role="status" class="note" hidden></p>
     <button id="aivoice" aria-pressed="true" hidden>AI voice on</button>
   </div>
 </section>
@@ -93,6 +92,12 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
   <div class="two"><button class="main" id="sharelink">Share</button><button id="copylink">Copy link</button></div>
   <p id="invited" role="status" class="note"></p>
   <button id="cardx">Close</button>
+</dialog>
+<dialog id="past" aria-labelledby="pastt">
+  <h2 id="pastt"></h2><p id="pastwho" class="note"></p>
+  <ul id="pastlist" class="lines" tabindex="0" aria-label="The conversation"></ul>
+  <button id="pastshare">Share the conversation</button>
+  <button class="main" id="pastx">Close</button>
 </dialog>
 
 </main>
@@ -106,7 +111,7 @@ if(!/^[a-z0-9]{12}$/.test(code)){
   history.replaceState(null,"","#"+code);host=true;try{localStorage.setItem("host:"+code,"1")}catch{}
 }
 const KEY="answers:"+code;let answers=[];
-try{host=host||localStorage.getItem("host:"+code)==="1";if(host)answers=JSON.parse(localStorage.getItem(KEY)||"[]")}catch{}
+try{host=host||localStorage.getItem("host:"+code)==="1";answers=JSON.parse(localStorage.getItem(KEY)||"[]")}catch{}
 addEventListener("hashchange",()=>location.reload());
 const idOf=s=>`sopsy-${code}-${s}`, seatOf=id=>{for(let s=0;s<SEATS;s++)if(idOf(s)===id)return s;return -1};
 const clean=(v,n)=>typeof v==="string"?v.trim().slice(0,n):"";
@@ -116,7 +121,7 @@ let q={n:0,seat:0,text:DECK[0],by:""};
 let stuck=0;
 const links=new Map(); // seat -> {conn,call,audio,name,muted,heard,meter}
 const hi=()=>({t:"hi",name:me,muted});
-const show=s=>["start","room"].forEach(i=>$(i).hidden=i!==s);
+const show=s=>{["start","room"].forEach(i=>$(i).hidden=i!==s);if(s==="start")drawTalks()};
 const say=(c,m)=>{if(c?.open)try{c.send(m)}catch{}};
 const all=m=>links.forEach(l=>say(l.conn,m));
 
@@ -151,15 +156,15 @@ function addAnswer(a){
   const x={id:clean(a.id,40),name:clean(a.name,20)||"Guest",q:clean(a.q,140),text:clean(a.text,a.ai?600:280),ai:!!a.ai,said:!!a.said,ask:!!a.ask};
   if(!x.id||!x.text||answers.some(y=>y.id===x.id))return;
   answers.push(x);const full=answers.length>1000;if(full)answers.shift();
-  if(host)try{localStorage.setItem(KEY,JSON.stringify(answers))}catch{}
+  try{localStorage.setItem(KEY,JSON.stringify(answers))}catch{}
   if(full)drawAnswers();else{const end=atEnd();addLine(x,answers.at(-2));settle(end)}
   if(x.ai&&!a.old)sayAloud(x.text)}
 // The running conversation: oldest at the top, follows the newest line unless you've scrolled up to reread
 const L=$("list"),atEnd=()=>L.scrollHeight-L.scrollTop-L.clientHeight<40;
-function addLine(a,before){if(a.ask){const m=document.createElement("li");m.className="mark";m.textContent=`${a.name} asked: ${a.text}`;L.append(m);return}
+function addLine(a,before,L=$("list")){if(a.ask){const m=document.createElement("li");m.className="mark";m.textContent=`${a.name} asked: ${a.text}`;L.append(m);return}
   if(a.q&&a.q!==before?.q){const m=document.createElement("li");m.className="mark";m.textContent=a.q;L.append(m)}
   const li=document.createElement("li"),b=document.createElement("b");b.textContent=a.name+(a.ai?" (AI)":"")+": ";li.append(b,a.text);L.append(li)}
-function settle(end){if(end)L.scrollTop=L.scrollHeight;$("newest").hidden=end;$("export").hidden=$("save").hidden=!(answers.length||kept.length);$("shared").hidden=!answers.some(a=>!a.ask)}
+function settle(end){if(end)L.scrollTop=L.scrollHeight;$("newest").hidden=end;$("export").hidden=!(answers.length||kept.length);$("shared").hidden=!answers.some(a=>!a.ask)}
 function drawAnswers(){const end=atEnd();L.replaceChildren();answers.forEach((a,i)=>addLine(a,answers[i-1]));settle(end)}
 L.onscroll=()=>{if(atEnd())$("newest").hidden=true};$("newest").onclick=()=>settle(true);
 function sendLine(text,said=false,about=q.text,ask=false){const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2),name:me,q:about,text,said,ask};addAnswer(a);all({t:"a",...a})}
@@ -302,14 +307,17 @@ $("ask").onclick=()=>{$("own").hidden=!$("own").hidden;if(!$("own").hidden)$("mi
 $("own").onsubmit=e=>{e.preventDefault();const t=clean($("mine").value,140);if(!t)return;setQ(t,me);sendLine(t,false,t,true);settle(true);askAI();$("mine").value="";$("own").hidden=true};
 $("ans").onsubmit=e=>{e.preventDefault();const text=clean($("reply").value,280);if(!text)return;
   sendLine(text);settle(true);$("reply").value="";askAI({text})};
-const transcript=()=>answers.map((a,i)=>a.ask?`\n${a.name} asked: ${a.text}\n`:`${a.q===answers[i-1]?.q?"":"\n"+a.q+"\n"}${a.name}${a.ai?" (AI)":""}: ${a.text}`).concat(kept.length?["\nQuestions people added:\n"+kept.map(k=>`${k.text} (${k.by})`).join("\n")]:[]).join("\n").trim();
-// Phones: a plain download can fail without a word, so hand the file to the phone's own menu, which has Save to Files
-$("save").onclick=async()=>{const d=new Date(),two=n=>String(n).padStart(2,"0"),name=`so-psy-transcript-${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.txt`;
-  const file=new File([transcript()],name,{type:"text/plain"}),note=t=>{$("savenote").textContent=t;$("savenote").hidden=false};
-  if(matchMedia("(pointer:coarse)").matches&&navigator.canShare?.({files:[file]}))try{note("Pick Save to Files in the menu.");await navigator.share({files:[file]});return note(`Done. If you picked Save to Files, look for ${name}.`)}
-    catch(e){if(e.name==="AbortError")return note("Not saved yet. Tap Download the transcript to try again.")}
-  const a=document.createElement("a"),u=URL.createObjectURL(file);a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
-  note(`Look for ${name} in your downloads. If it isn't there, use Share the conversation.`)};
+const lines=list=>list.map((a,i)=>a.ask?`\n${a.name} asked: ${a.text}\n`:`${a.q===list[i-1]?.q?"":"\n"+a.q+"\n"}${a.name}${a.ai?" (AI)":""}: ${a.text}`);
+const transcript=()=>lines(answers).concat(kept.length?["\nQuestions people added:\n"+kept.map(k=>`${k.text} (${k.by})`).join("\n")]:[]).join("\n").trim();
+// Every talk keeps itself on this phone as it happens. A line's id starts with the time it was said
+function drawTalks(){const all=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith("answers:"))continue;
+    try{const list=JSON.parse(localStorage.getItem(k));if(list?.length)all.push({list,at:parseInt(list.at(-1).id.slice(0,8),36)})}catch{}}}catch{}
+  const box=$("talks");while(box.children.length>1)box.lastChild.remove();box.hidden=!all.length;
+  all.sort((a,b)=>b.at-a.at).forEach(({list,at})=>{const b=document.createElement("button"),when=new Date(at).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}),who=[...new Set(list.map(a=>a.name))].join(", ");
+    b.type="button";b.textContent=`${when} · ${who}`;b.onclick=()=>{$("pastt").textContent=when;$("pastwho").textContent=who;$("pastlist").replaceChildren();list.forEach((a,i)=>addLine(a,list[i-1],$("pastlist")));
+      $("pastshare").textContent="Share the conversation";$("pastshare").onclick=async()=>{const t=lines(list).join("\n").trim(),r=await share({title:"So-Psy Talk",text:t},t);$("pastshare").textContent=r==="copied"?"Conversation copied":r==="manual"?"Couldn't share. Copy it from the screen.":"Share the conversation"};
+      $("past").showModal();$("pastlist").scrollTop=0};box.append(b)})}
+$("pastx").onclick=()=>$("past").close();$("past").onclick=e=>{if(e.target===$("past"))$("past").close()};
 $("export").onclick=async()=>{const t=transcript(),r=await share({title:"So-Psy Talk",text:t},t);
   $("export").textContent=r==="copied"?"Conversation copied":r==="manual"?"Couldn't share. Copy it from the screen.":"Share the conversation"};
 // A small AI, downloaded on the first tap, compares what different people said. The answer goes into the conversation for everyone
@@ -337,5 +345,6 @@ $("sharelink").onclick=async()=>{try{await navigator.share({title:"So-Psy Talk",
 $("copylink").onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$("invited").textContent="Link copied. Paste it in a text to whoever you want here."}
   catch{$("link").select();$("invited").textContent="Couldn't copy it. The link is selected above, so copy it from there."}};
 if(host){$("openrow").hidden=false;$("open").placeholder=DECK[0];try{$("open").value=localStorage.getItem("open:"+code)||""}catch{}}
+drawTalks();
 addEventListener("pagehide",()=>{if(peer){stop();show("start")}});
 }</script></body></html>
