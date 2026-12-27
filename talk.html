@@ -49,7 +49,7 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
     <p>You'll join a voice call with up to three others. A question gets it going, then it's yours.</p></div>
   <form class="body" id="join">
     <p><strong>Is it okay if there's a transcript of this conversation?</strong> This is a test of So-Psy. We'll learn from the transcript, and an AI may help us read it. It's just for us: we won't sell it or share it outside So-Psy. If it's okay, join. If not, just close the page.</p>
-    <p>What you say and type shows up as text for everyone on the call, and the transcript stays in the browser of everyone who joins, so they can open it again. Your browser turns your speech into text, and may use Apple, Google or Microsoft to do it. Please keep private health details out of it. One rule: be nice.</p>
+    <p>What you say and type shows up as text for everyone on the call, and the transcript is kept by whoever started the talk. Your browser turns your speech into text, and may use Apple, Google or Microsoft to do it. Please keep private health details out of it. One rule: be nice.</p>
     <p id="ainote" hidden><strong>There's an AI in the room,</strong> labeled as a digital individual. It doesn't listen to the call. It gets only your name and what you type or say with “Talk to the AI.” Cloudflare turns that into words and a reply.</p>
     <div><label for="name">What should people call you?</label>
       <input id="name" maxlength="20" autocomplete="given-name" required></div>
@@ -111,7 +111,7 @@ if(!/^[a-z0-9]{12}$/.test(code)){
   history.replaceState(null,"","#"+code);host=true;try{localStorage.setItem("host:"+code,"1")}catch{}
 }
 const KEY="answers:"+code;let answers=[];
-try{host=host||localStorage.getItem("host:"+code)==="1";answers=JSON.parse(localStorage.getItem(KEY)||"[]")}catch{}
+try{host=host||localStorage.getItem("host:"+code)==="1";if(host)answers=JSON.parse(localStorage.getItem(KEY)||"[]")}catch{}
 addEventListener("hashchange",()=>location.reload());
 const idOf=s=>`sopsy-${code}-${s}`, seatOf=id=>{for(let s=0;s<SEATS;s++)if(idOf(s)===id)return s;return -1};
 const clean=(v,n)=>typeof v==="string"?v.trim().slice(0,n):"";
@@ -156,7 +156,7 @@ function addAnswer(a){
   const x={id:clean(a.id,40),name:clean(a.name,20)||"Guest",q:clean(a.q,140),text:clean(a.text,a.ai?600:280),ai:!!a.ai,said:!!a.said,ask:!!a.ask};
   if(!x.id||!x.text||answers.some(y=>y.id===x.id))return;
   answers.push(x);const full=answers.length>1000;if(full)answers.shift();
-  try{localStorage.setItem(KEY,JSON.stringify(answers))}catch{}
+  if(host)try{localStorage.setItem(KEY,JSON.stringify(answers))}catch{}
   if(full)drawAnswers();else{const end=atEnd();addLine(x,answers.at(-2));settle(end)}
   if(x.ai&&!a.old)sayAloud(x.text)}
 // The running conversation: oldest at the top, follows the newest line unless you've scrolled up to reread
@@ -309,8 +309,8 @@ $("ans").onsubmit=e=>{e.preventDefault();const text=clean($("reply").value,280);
   sendLine(text);settle(true);$("reply").value="";askAI({text})};
 const lines=list=>list.map((a,i)=>a.ask?`\n${a.name} asked: ${a.text}\n`:`${a.q===list[i-1]?.q?"":"\n"+a.q+"\n"}${a.name}${a.ai?" (AI)":""}: ${a.text}`);
 const transcript=()=>lines(answers).concat(kept.length?["\nQuestions people added:\n"+kept.map(k=>`${k.text} (${k.by})`).join("\n")]:[]).join("\n").trim();
-// Every talk keeps itself on this phone as it happens. A line's id starts with the time it was said
-function drawTalks(){const all=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith("answers:"))continue;
+// A talk keeps itself only on the phone of whoever started it; a copy left on a guest's phone is removed. A line's id starts with the time it was said
+function drawTalks(){const all=[];try{for(const k of Object.keys(localStorage)){if(!k.startsWith("answers:"))continue;if(localStorage.getItem("host:"+k.slice(8))!=="1"){localStorage.removeItem(k);continue}
     try{const list=JSON.parse(localStorage.getItem(k));if(list?.length)all.push({list,at:parseInt(list.at(-1).id.slice(0,8),36)})}catch{}}}catch{}
   const box=$("talks");while(box.children.length>1)box.lastChild.remove();box.hidden=!all.length;
   all.sort((a,b)=>b.at-a.at).forEach(({list,at})=>{const b=document.createElement("button"),when=new Date(at).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}),who=[...new Set(list.map(a=>a.name))].join(", ");
