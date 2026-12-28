@@ -59,7 +59,7 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
     <div id="keyrow" hidden><label for="key">Claude's key</label>
       <input id="key" type="password" maxlength="300" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
       <p class="note" style="margin-top:6px">It stays on this phone and is only ever sent to Anthropic. Leave it empty to look around without Claude.</p></div>
-    <button type="button" id="keyx" hidden>Claude is ready. Tap to remove its key</button>
+    <button type="button" id="keyx" hidden>Claude's key is saved. Tap to remove it</button>
     <button class="main" id="go">Join the talk</button>
     <p id="err" role="alert"></p>
     <p class="note">Your phone will ask to use the microphone so the others can hear you. Calls connect phone to phone through a free public connection service, so the service and the people on your call may see your internet address.</p>
@@ -350,6 +350,7 @@ async function liveTurn(){
   try{const res=await fetch(window.CLAUDE_URL||"https://api.anthropic.com/v1/messages",{method:"POST",signal:AbortSignal.timeout?.(30000),headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
       body:JSON.stringify({model:"claude-sonnet-5-6",max_tokens:1500,output_config:{effort:"low"},system:RULES,messages:[{role:"user",content:[{type:"text",text:"The full transcript so far:"},...blocks,{type:"text",text:`${said.length?"":"(nothing yet)\n\n"}People on the call now: ${here}\nQuestion on the table: ${q.text}\n\n${opening&&!said.length?"You just joined. Say a short hello and give your own brief answer to the question, then leave room.":"Your turn, if you want it. Write what you say, or PASS."}`}]}]})});
     if(ctx!==table)return;
+    if(res.status===401)$("keyx").onclick();
     if(!res.ok){const m=(await res.json().catch(()=>null))?.error?.message||"";
       return liveNote(res.status===401||res.status===403?"Claude's key didn't work. Close this, open the link again, and paste the key once more.":/credit|billing/i.test(m)?"Claude's account is out of credit. Everyone else can keep talking.":res.status===429||res.status>=500?"Claude is busy. It will try again when someone speaks.":"Claude couldn't answer. Everyone else can keep talking.")}
     const j=await res.json(),raw=(j.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("\n").replace(/[*#]/g,"");if(ctx!==table)return;
@@ -362,7 +363,10 @@ async function liveTurn(){
     redo=0;const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2),name:ai.name,q:q.text,text,ai:true};addAnswer(a);all({t:"a",...a});if(ask)setQ(ask,ai.name)
   }catch{if(ctx===table)liveNote("Claude couldn't be reached. It will try again when someone speaks.")}
   finally{liveBusy=false}}
-function liveJoin(){if(!LIVE||!host)return;const k=$("key").value.trim();if(k&&!key){key=k;try{localStorage.setItem("claude-key",k)}catch{}}drawKey();
+function keepKey(){if(!LIVE||!host)return;const k=$("key").value.trim();if(k&&!key){key=k;try{localStorage.setItem("claude-key",k)}catch{}}drawKey()}
+// Saved the moment it's pasted, so it's only ever needed once on this phone
+$("key").oninput=()=>{if(/^\s*sk-ant-\S{20,}\s*$/.test($("key").value))keepKey()};
+function liveJoin(){if(!LIVE||!host)return;
   if(!key)return;ai={name:"Claude",word:"",live:true};aiOn=true;turns=redo=waited=0;liveNote("");all({t:"ai",...ai});if(!answers.length)nudge(500)}
 drawKey();
 const sit=s=>new Promise((ok,no)=>{
@@ -381,13 +385,16 @@ function stop(){clearTimeout(liveT);if(ai?.live)ai=null;aiSpeaking=false;words(f
   peer?.destroy();mic?.getTracks().forEach(t=>t.stop());ctx?.close().catch(()=>{});lock?.release?.().catch(()=>{});
   peer=mic=ctx=lock=null;seat=-1}
 
-$("join").onsubmit=async e=>{e.preventDefault();me=clean($("name").value,20);if(!me)return;
+const NONAME="Type a name in the box above first, then tap Join.";
+$("name").oninvalid=()=>{$("err").textContent=NONAME};
+$("join").onsubmit=async e=>{e.preventDefault();me=clean($("name").value,20);if(!me){$("err").textContent=NONAME;return}
+  keepKey();const slow=setTimeout(()=>{$("err").textContent="Still waiting for the microphone. If you're on a call, including a voice call with Claude, hang up first. If your phone is asking about the microphone, tap Allow."},6000);
   $("go").disabled=true;$("go").textContent="Connecting…";$("err").textContent="";
   try{
     try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;SY?.speak(u)}catch{}
     ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume();
     if(!navigator.mediaDevices?.getUserMedia)throw new Error("browser");
-    mic=await navigator.mediaDevices.getUserMedia(MIC);
+    mic=await navigator.mediaDevices.getUserMedia(MIC);clearTimeout(slow);$("err").textContent="";
     mine=meter(mic);mineSoft=meter(mic,4,8192);muted=false;
     q={n:0,seat:SEATS,text:DECK[0],by:""};
     const mineQ=host?clean($("open").value,140):"";if(host)try{localStorage.setItem("open:"+code,mineQ)}catch{}
@@ -396,10 +403,11 @@ $("join").onsubmit=async e=>{e.preventDefault();me=clean($("name").value,20);if(
     show("room");L.scrollTop=L.scrollHeight;drawQ();drawAnswers();drawPeople();startWords();liveJoin();if(mineQ&&!answers.some(a=>a.ask&&a.text===mineQ))sendLine(mineQ,false,mineQ,true);tick();timers=[setInterval(tick,4000),setInterval(drawPeople,200)];
     aiReady.then(()=>{if(ai&&host&&links.size===0&&!answers.length)askAI()});
     navigator.wakeLock?.request("screen").then(l=>lock=l).catch(()=>{});
-  }catch(x){stop();
+  }catch(x){clearTimeout(slow);stop();
     $("err").textContent=x.message==="full"?"This talk already has four people. Try again when someone leaves.":
       x.message==="browser"?"This browser can't make calls. Open the link in Safari or Chrome.":
       x.name==="NotAllowedError"?"The microphone is blocked. Allow it for this page, then tap Join again.":
+      ["NotReadableError","AbortError","InvalidStateError"].includes(x.name)?"Something else is using the microphone. Hang up any call, including a voice call with Claude, then tap Join again.":
       x.name==="NotFoundError"?"No microphone was found on this device.":"Couldn't connect. Check your internet and tap Join again."}
   $("go").disabled=false;$("go").textContent="Join the talk"};
 $("ask").onclick=()=>{$("own").hidden=!$("own").hidden;if(!$("own").hidden)$("mine").focus()};
