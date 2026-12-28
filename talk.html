@@ -215,8 +215,9 @@ async function remic(){if(miking||seat<0||document.hidden||Date.now()-micAt<8000
     old?.getTracks().forEach(x=>{x.onmute=null;x.stop()});guardMic();cut=false;
     if(was&&micCuts<=2)setTimeout(()=>{if(seat>=0&&mic===m)words(true)},1500);
   }catch{}finally{miking=false}}
-function checkSound(){const t=mic?.getAudioTracks()[0],now=Date.now();if(document.hidden||!t)return;
+function checkSound(){const t=mic?.getAudioTracks()[0],now=Date.now();if(document.hidden||!t||(ai?.live&&aiSpeaking))return;
   quietSince=t.muted?quietSince||now:0;if(t.readyState==="ended"||(quietSince&&now-quietSince>3000))remic();
+  if(quietSince&&now-quietSince>9000){$("wordnote").textContent="Your microphone isn't reaching this page. If you're on a call, including a voice call with Claude, hang up, then come back here.";$("wordnote").hidden=false}
   if(ctx.state!=="running")ctx.resume().catch(()=>{});
   links.forEach((l,s)=>{if(l.audio?.paused)l.audio.play().catch(()=>{});
     // typing gets through but the voice line is down: call them again
@@ -227,7 +228,7 @@ function startWords(){talkLog=[];theirs=[];lineAt=earFails=micCuts=tapTries=micA
   else if(ANDROID)words(false,"On Android, your spoken words don't show here yet, because that can cut your sound. People can still hear you, and you can type.");else words(true)}
 function guardMic(){const track=mic.getAudioTracks()[0];
   // the microphone cut out: stop listening, let the call recover, then try again. Give up after the third time
-  track.onmute=()=>{if(!earOn||document.hidden||(ai?.live&&aiSpeaking))return;if(++micCuts>2)return words(false,"Your spoken words stopped showing here because that kept interrupting your microphone. People can still hear you, and you can type.");
+  track.onmute=()=>{if(!earOn||document.hidden||(ai?.live&&(aiSpeaking||Date.now()-aiDone<3000)))return;if(++micCuts>2)return words(false,"Your spoken words stopped showing here because that kept interrupting your microphone. People can still hear you, and you can type.");
     words(false);cut=true;const back=()=>{if(seat<0||earOn||mic?.getAudioTracks()[0]!==track)return;if(track.muted)return setTimeout(back,1000);cut=false;words(true)};setTimeout(back,1500)}}
 // Leaving the page (to text someone the link, say) stops speech to text on phones. Coming back always starts it fresh
 function freshEar(){const e=ear;ear=null;try{e?.abort()}catch{}setTimeout(()=>{if(earOn)listen()},300)}
@@ -282,12 +283,16 @@ const aiReady=location.hostname.endsWith("github.io")?Promise.resolve():fetch("/
   ai={name:"",word:""};if(host)try{const o=JSON.parse(localStorage.getItem("ai")||"{}");ai={name:clean(o.name,20),word:clean(o.word,20)}}catch{}
   ["ainote","talk","aist","aivoice"].forEach(i=>$(i).hidden=false)}).catch(()=>{});
 const SY=window.speechSynthesis;
-function sayAloud(text){if(!aiOn||!SY||seat<0)return;const u=new SpeechSynthesisUtterance(text);u.lang="en-US";if(ai?.live){const v=manVoice();if(v)u.voice=v}
+let saying=null; // kept here so the phone can't throw the voice away before it says it's finished
+function sayAloud(text){if(!aiOn||!SY||seat<0)return;const u=saying=new SpeechSynthesisUtterance(text);u.lang="en-US";if(ai?.live){const v=manVoice();if(v){u.voice=v;u.lang=v.lang}}
   // close our microphone while the AI's voice plays, so it isn't sent back into the call
   const gate=on=>{aiSpeaking=on;mic?.getAudioTracks().forEach(t=>t.enabled=!on&&!muted||!!rec);
     // stop turning speech into text meanwhile, so the AI's voice isn't written down as yours
-    if(ai?.live){if(on){const e=ear;ear=null;try{e?.abort()}catch{}}else{aiDone=Date.now();setTimeout(listen,300)}}};
-  let t=setTimeout(()=>gate(false),30000);u.onstart=()=>gate(true);u.onend=u.onerror=()=>{clearTimeout(t);gate(false)};SY.cancel();SY.speak(u)}
+    if(ai?.live){if(on){const e=ear;ear=null;try{e?.abort()}catch{}}else{aiDone=Date.now();quietSince=0;setTimeout(listen,300)}}};
+  // some phones never report the end, so stop waiting once the voice has gone quiet
+  let t;const off=()=>{clearTimeout(t);if(saying!==u)return;saying=null;gate(false)},
+    end=Date.now()+5000+text.length*110,watch=()=>{if(Date.now()>end||!(SY.speaking||SY.pending))off();else t=setTimeout(watch,700)};
+  u.onend=u.onerror=off;SY.cancel();gate(true);t=setTimeout(watch,2500);SY.speak(u)}
 async function askAI(extra={}){
   if(!ai||ai.live||aiBusy)return;aiBusy=true;$("talk").disabled=true;$("aist").textContent=(ai.name||"The AI")+" is thinking…";
   const about=q.text,first=!ai.name;
@@ -316,7 +321,10 @@ $("talk").onclick=()=>{
   r.start()};
 $("aivoice").onclick=()=>{aiOn=!aiOn;$("aivoice").textContent=aiOn?"AI voice on":"AI voice off";$("aivoice").setAttribute("aria-pressed",aiOn);if(!aiOn)SY?.cancel()};
 // Claude at the table. The starter's phone sends it the conversation whenever people pause; Claude answers or lets the moment pass
-const manVoice=()=>{const v=SY?.getVoices()||[];for(const n of ["Evan","Nathan","Tom","Aaron","Alex","Daniel","Google UK English Male","Guy","David"]){const x=v.find(y=>y.lang.startsWith("en")&&y.name.includes(n));if(x)return x}};
+// iPhones list many voices but play only one per accent: every American one comes out as Samantha, so there it has to be Daniel
+const IPHONE=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+SY?.getVoices(); // the first ask can come back empty, so ask early
+const manVoice=()=>{const v=SY?.getVoices()||[];for(const n of [...(IPHONE?["Daniel"]:[]),"Evan","Nathan","Tom","Aaron","Alex","Daniel","Google UK English Male","Guy","David"]){const x=v.find(y=>y.lang.startsWith("en")&&y.name.includes(n));if(x)return x}};
 const TURNS=150; // most times Claude is asked in one talk, to cap the cost
 let key="",noiseAt=0,aiDone=0,liveT,liveBusy=false,waited=0,turns=0,redo=0;
 if(LIVE&&host)try{key=localStorage.getItem("claude-key")||""}catch{}
