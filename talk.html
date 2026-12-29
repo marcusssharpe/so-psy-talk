@@ -60,7 +60,7 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
     <button class="main" id="go">Join the talk</button>
     <p id="err" role="alert"></p>
     <details class="note"><summary>Privacy</summary>
-      <p>This is a test of So-Psy. Whoever started the talk keeps the transcript, and we may learn from it. We won't sell it or share it outside So-Psy. Your browser turns your speech into text, and may use Apple, Google or Microsoft to do it. Calls connect phone to phone through a free public service, so it and the people on your call may see your internet address. Please keep private health details out of it.</p>
+      <p>This is a test of So-Psy. Whoever started the talk keeps the transcript, and we may learn from it. We won't sell it or share it outside So-Psy. Your phone turns your speech into text itself; the sound isn't sent to a service for that. Calls connect phone to phone through a free public service, so it and the people on your call may see your internet address. Please keep private health details out of it.</p>
       <p id="liveinfo" hidden>When Claude is called on, the transcript and people's names go to Anthropic, the company that makes Claude.</p>
       <p id="ainote" hidden>There's an AI in the room, labeled as a digital individual. It gets only your name and what you type or say with “Talk to the AI.” Cloudflare turns that into words and a reply.</p></details>
   </form>
@@ -134,7 +134,7 @@ const all=m=>links.forEach(l=>say(l.conn,m));
 
 function meter(stream,min=9,size=512){try{const a=ctx.createAnalyser();a.fftSize=size;ctx.createMediaStreamSource(stream).connect(a);
   const d=new Uint8Array(size);return()=>{a.getByteTimeDomainData(d);return Math.max(...d)-128>min}}catch{return()=>false}}
-let loud=[],mine=()=>false,mineSoft=()=>false; // mineSoft also catches a quiet voice
+let mine=()=>false,mineSoft=()=>false; // mineSoft also catches a quiet voice
 
 function drawPeople(){
   const rows=[...Array(SEATS).keys()].map(s=>s===seat?{name:me+" (you)",muted,talk:!muted&&mine()}:
@@ -142,7 +142,6 @@ function drawPeople(){
   const ul=$("people");
   while(ul.children.length<SEATS){const li=document.createElement("li"),bt=document.createElement("button");bt.type="button";bt.ariaLabel="Open seat. Invite someone";bt.onclick=openCard;li.append(document.createElement("b"),document.createElement("span"),bt);ul.append(li)}
   talkLog.push([Date.now(),!muted&&mineSoft(),rows.some((r,i)=>i!==seat&&r?.talk)]);if(talkLog.length>300)talkLog.shift();
-  if(rows[seat]?.talk)loud.push(Date.now());loud=loud.filter(t=>t>lastWord);if(ear&&earOn&&loud.length>30){loud=[];freshEar()}
   if(rows.some(r=>r?.talk))noiseAt=Date.now();
   rows.forEach((r,i)=>{const li=ul.children[i],c=r?(r.talk?"in talk":"in"):"open",
       a=r?(r.name[0]||"?").toUpperCase():"+",b=r?(r.muted?r.name+", muted":r.name):"Invite";
@@ -178,73 +177,68 @@ function settle(end){if(end)L.scrollTop=L.scrollHeight;$("newest").hidden=end;$(
 function drawAnswers(){const end=atEnd();L.replaceChildren();answers.forEach((a,i)=>addLine(a,answers[i-1]));settle(end)}
 L.onscroll=()=>{if(atEnd())$("newest").hidden=true};$("newest").onclick=()=>settle(true);
 function sendLine(text,said=false,about=q.text,ask=false){const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2),name:me,q:about,text,said,ask};addAnswer(a);all({t:"a",...a})}
-// Each phone turns only its own speaker into text. The call always comes first: if this disturbs the microphone, it switches itself off
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition,ANDROID=/Android/i.test(navigator.userAgent);
-let ear=null,earOn=false,earFails=0,talkLog=[],lineAt=0,micCuts=0,tapTries=0,lastWord=0,theirs=[];
+// Each phone turns only its own speaker into text. The page opens the microphone once and keeps it open the whole talk.
+// Its own small AI (ai/sound.js) does the listening and is Claude's voice, so nothing waits for the phone to start dictation again
+let talkLog=[],theirs=[],spoken=Promise.resolve();
 const bag=t=>t.toLowerCase().match(/[\p{L}\p{N}']+/gu)||[],isTheirs=t=>{const w=bag(t);return theirs.some(x=>Date.now()-x.at<12000&&w.filter(y=>x.w.has(y)).length>=w.length*.6)};
-function words(on,note=""){earOn=on;$("wordnote").textContent=note;$("wordnote").hidden=!note;
-  if(on)listen();else{const e=ear;ear=null;try{e?.abort()}catch{}}}
-function heardMe(text){const now=Date.now(),part=talkLog.filter(x=>x[0]>(lineAt?lineAt-2000:now-5000)),m=part.filter(x=>x[1]).length,o=part.filter(x=>x[2]).length;lineAt=0;text=text.trim();
+const wordNote=t=>{if($("wordnote").textContent!==t)$("wordnote").textContent=t;$("wordnote").hidden=!t};
+let worker=null,jobs=new Map(),jobN=0,earsReady=false;
+function job(d,move=[]){return new Promise((ok,no)=>{
+  if(!worker){worker=new Worker("ai/sound.js");worker.onmessage=({data:x})=>{const j=jobs.get(x.id);jobs.delete(x.id);x.error?j?.no(new Error(x.error)):j?.ok(x)};
+    worker.onerror=()=>{jobs.forEach(j=>j.no(new Error("worker")));jobs.clear();worker?.terminate();worker=null;earsReady=false}}
+  const id=++jobN;jobs.set(id,{ok,no});worker.postMessage({...d,id},move)})}
+const NOWORDS="Your spoken words aren't showing as text right now. Everyone can still hear you.";
+// Start fetching as soon as the page opens, so it's ready by the time someone has typed a name
+function getReady(){return job({load:["ears"]}).then(()=>{earsReady=true;if(seat>=0)wordNote("");if(LIVE)job({load:["voice"]}).catch(()=>{})}).catch(()=>{if(seat>=0)wordNote(NOWORDS)})}
+getReady();
+// "Claude" is sometimes heard as a word like it. Where a name would go, at the start or the end, it means Claude
+const LIKE="clawed|clawd|claud|clod|clot|cloud|clyde|chord|cord|court|caught|lord",
+  AT1=new RegExp(`^((?:(?:hey|hi|hello|ok|okay|so|and|well|yeah|yes|no),? )?)(?:${LIKE})(?=[,?.!]|$| (?:can|could|would|will|what|how|why|do|did|are|is|you|tell|give|any)\\b)`,"i"),AT2=new RegExp(`(, )(?:${LIKE})(?=[?.!]*$)`,"i");
+const named=t=>ai?.live?t.replace(AT1,"$1Claude").replace(AT2,"$1Claude"):t;
+function heardMe(text,from,to){text=named(text);const part=talkLog.filter(x=>x[0]>from-400&&x[0]<to+300),m=part.filter(x=>x[1]).length,o=part.filter(x=>x[2]).length;
   // skip it when it was someone else's voice coming out of this phone's speaker
-  if(!text||muted||aiSpeaking||rec||seat<0||(ctx?.state==="running"&&o&&(!m||o>m*3)))return;
-  // words were heard but the call's microphone picked up nothing: it has gone dead
-  if(mic&&ctx?.state==="running"&&part.length>5&&!m&&!o&&Date.now()-aiDone>8000&&!miking&&Date.now()-micAt>8000){micCuts++;remic()}
-  earFails=0;if(o>m)setTimeout(()=>{if(seat>=0&&!isTheirs(text))postMine(text)},2500);else postMine(text)}
+  if(!/[\p{L}\p{N}]/u.test(text)||seat<0||(o&&(!m||o>m*3)))return;
+  if(o>m)setTimeout(()=>{if(seat>=0&&!isTheirs(text))postMine(text)},2500);else postMine(text)}
 function postMine(text){while(text){let n=text.length<=280?text.length:text.lastIndexOf(" ",280);if(n<1)n=280;sendLine(text.slice(0,n),true);text=text.slice(n).trim()}}
-function listen(){if(!earOn||ear||muted||(seat<0&&!opened)||document.hidden||(ai?.live&&aiSpeaking))return;
-  const e=ear=new SR();let done=0,wait,draft="",began=lastWord=Date.now();e.lang=navigator.language||"en-US";e.continuous=true;e.interimResults=true;e.onstart=()=>opened?.(true);
-  e.onresult=v=>{if(ear!==e)return;lastWord=spoke=Date.now();clearTimeout(wait);draft="";lineAt=lineAt||Date.now();
-    for(let i=done;i<v.results.length;i++){const t=v.results[i][0].transcript;if(v.results[i].isFinal){heardMe(t);done=i+1;draft=""}else draft+=t}
-    // some phones never mark a line finished, so a pause finishes it
-    if(draft)wait=setTimeout(()=>{const t=draft;draft="";if(ear===e){heardMe(t);try{e.abort()}catch{}}},2200)};
-  e.onerror=v=>{opened?.(false);if(ear===e&&!document.hidden&&["not-allowed","service-not-allowed","language-not-supported","audio-capture"].includes(v.error)){
-    // some phones only allow this right after a tap, so the next tap anywhere tries again
-    if(v.error!=="language-not-supported"&&tapTries++<2)addEventListener("pointerup",()=>{if(!earOn&&seat>=0)words(true)},{once:true});
-    words(false,"Your spoken words aren't showing as text right now. You can still type.")}};
-  e.onend=()=>{clearTimeout(wait);if(ear!==e)return;if(draft)heardMe(draft);ear=null;if(document.hidden)return;if(Date.now()-began<1500&&++earFails>6)return words(false,"Your spoken words aren't showing as text right now. You can still type.");
-    if(earOn)setTimeout(listen,300)};
-  try{e.start()}catch{opened?.(false);ear=null;if(++earFails>6)words(false,"Your spoken words aren't showing as text right now. You can still type.");else setTimeout(listen,500)}}
+// Sound from the microphone arrives in small pieces. Talking starts a line, a short pause ends it
+let tap=null,held=[],talkingNow=false,startAt=0,lastLoud=0,floor=.004,soundAt=0,realAt=0;
+const reset=()=>{held=[];talkingNow=false};
+function onSound(d,rate){const now=Date.now();soundAt=now;let sum=0;for(const v of d)sum+=v*v;const rms=Math.sqrt(sum/d.length),ms=d.length/rate*1000;
+  if(muted||aiSpeaking||now-aiDone<250){realAt=now;return reset()}
+  if(rms>0)realAt=now;
+  const on=rms>Math.max(.007,floor*3);if(!on)floor+=(rms-floor)*.1;else floor=Math.min(floor*1.01,.05);
+  held.push(d);if(on)lastLoud=now;
+  if(!talkingNow){while(held.length*ms>400)held.shift();if(!on)return;talkingNow=true;startAt=now}
+  noiseAt=now;const long=now-startAt;
+  if(now-lastLoud<700&&long<14000)return;
+  const loudFor=lastLoud-startAt,parts=held,from=startAt;reset();if(loudFor<120)return;
+  const n=parts.reduce((a,x)=>a+x.length,0),all=new Float32Array(n);let i=0;for(const x of parts){all.set(x,i);i+=x.length}
+  // down to the 16,000 samples a second the ears expect
+  const step=rate/16000,out=new Float32Array(Math.floor(n/step));for(let k=0;k<out.length;k++){const a=Math.floor(k*step),b=Math.max(a+1,Math.floor((k+1)*step));let t=0;for(let j=a;j<b;j++)t+=all[j];out[k]=t/(b-a)}
+  const c=ctx;job({hear:out},[out.buffer]).then(x=>{if(ctx===c)heardMe(x.text.trim(),from,now)}).catch(()=>{if(ctx===c)wordNote(NOWORDS)})}
+function hearMic(){try{tap?.forEach(n=>n.disconnect())}catch{}reset();const src=ctx.createMediaStreamSource(mic),node=ctx.createScriptProcessor(4096,1,1);
+  node.onaudioprocess=e=>onSound(new Float32Array(e.inputBuffer.getChannelData(0)),e.inputBuffer.sampleRate);src.connect(node);node.connect(ctx.destination);tap=[src,node];soundAt=realAt=Date.now()}
 const MIC={audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}};
-// The microphone died mid-call (phones do this when sound starts playing or another app takes it): open it again and hand it to every call
-// With only Claude at the table, speech to text gets the microphone to itself: phones cut one off when a call holds it too.
-// The call's microphone opens when a person joins
-let opened=null,spoke=0,opening=null;
-function hearAlone(){return new Promise(ok=>{opened=ok;earFails=tapTries=0;words(true)}).then(r=>{opened=null;return r})}
-function withMic(f){if(mic)return f();const c=ctx;
-  opening=opening||(async()=>{words(false);try{const m=await navigator.mediaDevices.getUserMedia(MIC);if(ctx!==c||!c){m.getTracks().forEach(t=>t.stop());return}
-    m.getAudioTracks()[0].enabled=!muted&&!aiSpeaking;mic=m;mine=meter(m);mineSoft=meter(m,4,8192);startWords()}
-    catch{if(ctx===c&&c)words(true,"The person who joined can't hear you, because this page couldn't open the microphone for the call.")}})().finally(()=>opening=null);
-  opening.then(()=>{if(mic&&ctx===c)f()})}
-let miking=false,micAt=0,quietSince=0,cut=false;
-async function remic(){if(miking||seat<0||document.hidden||Date.now()-micAt<8000)return;miking=true;micAt=Date.now();const c=ctx,was=earOn||cut;
-  if(was)words(false);
+// The microphone died mid-talk (another call took it, say): open it again and hand it to every call
+let miking=false,micAt=0,quietSince=0;
+async function remic(){if(miking||seat<0||document.hidden||Date.now()-micAt<8000)return;miking=true;micAt=Date.now();const c=ctx;
   try{const m=await navigator.mediaDevices.getUserMedia(MIC);if(ctx!==c||!c){m.getTracks().forEach(t=>t.stop());return}
-    const old=mic,t=m.getAudioTracks()[0];t.enabled=!muted&&!aiSpeaking;mic=m;mine=meter(m);mineSoft=meter(m,4,8192);quietSince=0;
+    const old=mic,t=m.getAudioTracks()[0];t.enabled=!muted&&!(aiSpeaking&&links.size);mic=m;mine=meter(m);mineSoft=meter(m,4,8192);quietSince=0;
     links.forEach(l=>l.call?.peerConnection?.getSenders().filter(x=>x.track?.kind==="audio").forEach(x=>x.replaceTrack(t).catch(()=>{})));
-    old?.getTracks().forEach(x=>{x.onmute=null;x.stop()});guardMic();cut=false;
-    if(was&&micCuts<=2)setTimeout(()=>{if(seat>=0&&mic===m)words(true)},1500);
+    old?.getTracks().forEach(x=>x.stop());hearMic();
   }catch{}finally{miking=false}}
-function checkSound(){const t=mic?.getAudioTracks()[0],now=Date.now();if(document.hidden||!t||(ai?.live&&aiSpeaking))return;
-  quietSince=t.muted?quietSince||now:0;if(t.readyState==="ended"||(quietSince&&now-quietSince>3000))remic();
-  if(quietSince&&now-quietSince>9000){$("wordnote").textContent="Another call has your microphone. It comes back here when that call ends.";$("wordnote").hidden=false}
+function checkSound(){const t=mic?.getAudioTracks()[0],now=Date.now();if(document.hidden||!t)return;
   if(ctx.state!=="running")ctx.resume().catch(()=>{});
+  // gone, silenced by the phone, or open but sending nothing at all
+  const dead=t.muted||(!aiSpeaking&&!muted&&ctx.state==="running"&&(now-soundAt>3000||now-realAt>3000));
+  quietSince=dead?quietSince||now:0;if(t.readyState==="ended"||(quietSince&&now-quietSince>1500))remic();
+  if(quietSince&&now-quietSince>9000)wordNote("Another call has your microphone. It comes back here when that call ends.");else if(!quietSince&&earsReady&&$("wordnote").textContent.startsWith("Another"))wordNote("");
   links.forEach((l,s)=>{if(l.audio?.paused)l.audio.play().catch(()=>{});
     // typing gets through but the voice line is down: call them again
     if(l.dialer&&l.conn.open&&now-l.callAt>10000&&l.call?.peerConnection?.connectionState!=="connected")takeCall(s,peer.call(l.conn.peer,mic))})}
-addEventListener("pointerup",()=>links.forEach(l=>{if(l.audio?.paused)l.audio.play().catch(()=>{})}));
-function startWords(){talkLog=[];theirs=[];lineAt=earFails=micCuts=tapTries=micAt=quietSince=0;cut=false;guardMic();
-  if(!SR)words(false,"Your spoken words aren't showing as text right now. You can still type.");
-  else if(ANDROID&&mic)words(false,"On Android, your spoken words don't show here yet, because that can cut your sound. People can still hear you, and you can type.");else words(true)}
-function guardMic(){if(!mic)return;const track=mic.getAudioTracks()[0];
-  // the microphone cut out: stop listening, let the call recover, then try again. Give up after the third time
-  track.onmute=()=>{if(!earOn||document.hidden||(ai?.live&&(aiSpeaking||Date.now()-aiDone<3000)))return;if(++micCuts>2)return words(false,"Your spoken words stopped showing here because that kept interrupting your microphone. People can still hear you, and you can type.");
-    words(false);cut=true;const back=()=>{if(seat<0||earOn||mic?.getAudioTracks()[0]!==track)return;if(track.muted)return setTimeout(back,1000);cut=false;words(true)};setTimeout(back,1500)}}
-// Leaving the page (to text someone the link, say) stops speech to text on phones. Coming back always starts it fresh
-function freshEar(){const e=ear;ear=null;try{e?.abort()}catch{}setTimeout(()=>{if(earOn)listen()},300)}
-document.addEventListener("visibilitychange",()=>{if(seat<0||!SR||(ANDROID&&mic))return;
-  if(document.hidden){const e=ear;ear=null;try{e?.abort()}catch{}return}
-  ctx?.resume?.().catch(()=>{});earFails=micCuts=tapTries=0;const track=mic?.getAudioTracks()[0];
-  const back=n=>{if(seat<0||document.hidden||mic?.getAudioTracks()[0]!==track)return;if(track?.muted&&n<20)return setTimeout(back,500,n+1);earOn=true;$("wordnote").hidden=true;freshEar()};setTimeout(back,500,0)});
+addEventListener("pointerup",()=>{if(ctx&&ctx.state!=="running")ctx.resume().catch(()=>{});links.forEach(l=>{if(l.audio?.paused)l.audio.play().catch(()=>{})})});
+function startWords(){talkLog=[];theirs=[];micAt=quietSince=0;hearMic();if(!earsReady&&!worker)getReady();wordNote(earsReady?"":"Getting ready to write down what you say. Go ahead and talk.")}
+document.addEventListener("visibilitychange",()=>{if(seat>=0&&!document.hidden){micAt=0;soundAt=realAt=Date.now();checkSound()}});
 function setQ(text,by){q={n:q.n+1,seat,text,by};drawQ();all({t:"q",...q})}
 
 function drop(s,c){const l=links.get(s);if(!l||(c&&l.conn!==c))return;links.delete(s);if(ai?.from===s)ai=null;
@@ -254,7 +248,7 @@ function wire(conn,dialer){
   const old=links.get(s);if(old){if(old.conn.open&&Date.now()-old.heard<9000&&dialer){conn.close();return}drop(s)}
   const l={conn,dialer,callAt:0,name:"",muted:false,heard:Date.now()};links.set(s,l);
   conn.on("open",()=>{l.heard=Date.now();stuck=0;say(conn,hi());say(conn,{t:"q",...q});answers.forEach(a=>say(conn,{t:"a",...a,old:true}));if(ai?.name&&ai.from==null)say(conn,{t:"ai",name:ai.name,word:ai.word,live:!!ai.live});
-    if(dialer)withMic(()=>{if(links.get(s)===l)takeCall(s,peer.call(conn.peer,mic))})});
+    if(dialer)takeCall(s,peer.call(conn.peer,mic))});
   conn.on("data",m=>{l.heard=Date.now();if(!m||typeof m!=="object")return;
     if(m.t==="hi"){l.name=clean(m.name,20)||"Guest";l.muted=!!m.muted;}
     if(m.t==="q"&&Number.isSafeInteger(m.n)&&m.n>=0&&m.n<1e6&&(m.n>q.n||(m.n===q.n&&s<q.seat))){
@@ -292,17 +286,17 @@ function tick(){
 const aiReady=location.hostname.endsWith("github.io")?Promise.resolve():fetch("/ai").then(r=>r.ok?r.json():null).then(j=>{if(!j?.ok)return;
   ai={name:"",word:""};if(host)try{const o=JSON.parse(localStorage.getItem("ai")||"{}");ai={name:clean(o.name,20),word:clean(o.word,20)}}catch{}
   ["ainote","talk","aist","aivoice"].forEach(i=>$(i).hidden=false)}).catch(()=>{});
-const SY=window.speechSynthesis;
-let saying=null; // kept here so the phone can't throw the voice away before it says it's finished
-function sayAloud(text){if(!aiOn||!SY||seat<0)return;const u=saying=new SpeechSynthesisUtterance(text);u.lang="en-US";if(ai?.live){const v=manVoice();if(v){u.voice=v;u.lang=v.lang}}
-  // close our microphone while the AI's voice plays, so it isn't sent back into the call
-  const gate=on=>{aiSpeaking=on;mic?.getAudioTracks().forEach(t=>t.enabled=!on&&!muted||!!rec);
-    // stop turning speech into text meanwhile, so the AI's voice isn't written down as yours
-    if(ai?.live){if(on){const e=ear;ear=null;try{e?.abort()}catch{}}else{aiDone=Date.now();quietSince=0;setTimeout(listen,300)}}};
-  // some phones never report the end, so stop waiting once the voice has gone quiet
-  let t;const off=()=>{clearTimeout(t);if(saying!==u)return;saying=null;gate(false)},
-    end=Date.now()+5000+text.length*110,watch=()=>{if(Date.now()>end||!(SY.speaking||SY.pending))off();else t=setTimeout(watch,700)};
-  u.onend=u.onerror=off;SY.cancel();gate(true);t=setTimeout(watch,2500);SY.speak(u)}
+// The AI's voice plays through the same sound channel as the people on the call. The microphone stays open; what it picks up meanwhile is ignored
+let saying=0,playing=null;
+function hush(){saying++;try{playing?.stop()}catch{}playing=null;gate(false)}
+function gate(on){if(aiSpeaking&&!on)aiDone=Date.now();aiSpeaking=on;if(on)reset();if(links.size||!on)mic?.getAudioTracks().forEach(t=>t.enabled=!on&&!muted||!!rec)}
+const play=(x,mark)=>new Promise(ok=>{if(saying!==mark||!ctx)return ok();if(ctx.state!=="running")ctx.resume().catch(()=>{});
+  const b=ctx.createBuffer(1,x.pcm.length,x.rate);b.copyToChannel(x.pcm,0);const n=playing=ctx.createBufferSource();n.buffer=b;n.connect(ctx.destination);
+  const t=setTimeout(ok,b.duration*1000+1500);n.onended=()=>{clearTimeout(t);ok()};gate(true);n.start()});
+async function sayAloud(text){if(!aiOn||seat<0)return;hush();const mark=saying,parts=text.match(/[^.!?…]+[.!?…]*["”’)]*\s*/g)?.map(t=>t.trim()).filter(t=>/[\p{L}\p{N}]/u.test(t))||[];
+  const make=t=>t&&saying===mark?job({speak:t}).catch(()=>null):null;let next=make(parts[0]);
+  for(let i=0;i<parts.length;i++){const x=await next;if(saying!==mark)return;next=make(parts[i+1]);if(x)await play(x,mark);if(saying!==mark)return}
+  gate(false)}
 async function askAI(extra={}){
   if(!ai||ai.live||aiBusy)return;aiBusy=true;$("talk").disabled=true;$("aist").textContent=(ai.name||"The AI")+" is thinking…";
   const about=q.text,first=!ai.name;
@@ -321,7 +315,7 @@ async function wav(blob){const d=await ctx.decodeAudioData(await blob.arrayBuffe
   for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,f[i]))*32767,true);
   const b=new Uint8Array(v.buffer);let t="";for(let i=0;i<b.length;i+=8192)t+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(t)}
 $("talk").onclick=()=>{
-  if(rec){rec.stop();return}if(aiBusy||!mic)return;SY?.cancel();
+  if(rec){rec.stop();return}if(aiBusy||!mic)return;hush();
   let r;try{r=new MediaRecorder(mic)}catch{$("aist").textContent="This browser can't record for the AI. Type to it instead.";return}
   const parts=[],stopAt=setTimeout(()=>r.state==="recording"&&r.stop(),30000);rec=r;mic.getAudioTracks().forEach(t=>t.enabled=true);
   $("talk").textContent="Listening. Tap when done";$("aist").textContent="Everyone on the call can hear you too.";
@@ -329,12 +323,8 @@ $("talk").onclick=()=>{
   r.onstop=async()=>{clearTimeout(stopAt);rec=null;$("talk").textContent=ai?.name?`Talk to ${ai.name}`:"Talk to the AI";if(seat<0)return;mic.getAudioTracks().forEach(t=>t.enabled=!muted);
     try{askAI({audio:await wav(new Blob(parts,{type:r.mimeType}))})}catch{$("aist").textContent="That recording didn't work. Try again, or type to it."}};
   r.start()};
-$("aivoice").onclick=()=>{aiOn=!aiOn;$("aivoice").textContent=aiOn?"AI voice on":"AI voice off";$("aivoice").setAttribute("aria-pressed",aiOn);if(!aiOn)SY?.cancel()};
+$("aivoice").onclick=()=>{aiOn=!aiOn;$("aivoice").textContent=aiOn?"AI voice on":"AI voice off";$("aivoice").setAttribute("aria-pressed",aiOn);if(!aiOn)hush()};
 // Claude at the table. The starter's phone sends it the conversation when people pause; only when Claude is named or tapped, or when nobody else is there
-// iPhones list many voices but play only one per accent: every American one comes out as Samantha, so there it has to be Daniel
-const IPHONE=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
-SY?.getVoices(); // the first ask can come back empty, so ask early
-const manVoice=()=>{const v=SY?.getVoices()||[];for(const n of [...(IPHONE?["Daniel"]:[]),"Evan","Nathan","Tom","Aaron","Alex","Daniel","Google UK English Male","Guy","David"]){const x=v.find(y=>y.lang.startsWith("en")&&y.name.includes(n));if(x)return x}};
 const TURNS=150; // most times Claude is asked in one talk, to cap the cost
 let key="",noiseAt=0,aiDone=0,liveT,liveBusy=false,waited=0,turns=0,redo=0;
 if(LIVE&&host)try{key=localStorage.getItem("claude-key")||""}catch{}
@@ -398,9 +388,9 @@ const sit=s=>new Promise((ok,no)=>{
     if(done){if(e.type==="unavailable-id"&&peer===p)reseat();return}done=true;clearTimeout(t);p.destroy();
     e.type==="unavailable-id"?sit(s+1).then(ok,no):no(new Error("net"))});
   p.on("connection",c=>{if(peer===p)wire(c,false)});
-  p.on("call",c=>{const x=seatOf(c.peer);if(peer===p&&links.has(x))withMic(()=>{if(peer===p&&links.has(x)){c.answer(mic);takeCall(x,c)}});else c.close()});
+  p.on("call",c=>{const x=seatOf(c.peer);if(peer===p&&links.has(x)){c.answer(mic);takeCall(x,c)}else c.close()});
 });
-function stop(){clearTimeout(liveT);if(ai?.live)ai=null;aiSpeaking=false;words(false);if($("card").open)$("card").close();stuck=0;try{SY?.cancel()}catch{}if(rec)try{rec.stop()}catch{}timers.forEach(clearInterval);timers=[];all({t:"bye"});[...links.keys()].forEach(s=>drop(s));
+function stop(){clearTimeout(liveT);if(ai?.live)ai=null;aiSpeaking=false;hush();try{tap?.forEach(n=>n.disconnect())}catch{}tap=null;reset();if($("card").open)$("card").close();stuck=0;if(rec)try{rec.stop()}catch{}timers.forEach(clearInterval);timers=[];all({t:"bye"});[...links.keys()].forEach(s=>drop(s));
   peer?.destroy();mic?.getTracks().forEach(t=>t.stop());ctx?.close().catch(()=>{});lock?.release?.().catch(()=>{});
   peer=mic=ctx=lock=null;seat=-1}
 
@@ -410,12 +400,12 @@ $("join").onsubmit=async e=>{e.preventDefault();me=clean($("name").value,20);if(
   keepKey();const slow=setTimeout(()=>{$("err").textContent="Waiting for your microphone…"},6000);
   $("go").disabled=true;$("go").textContent="Connecting…";$("err").textContent="";
   try{
-    try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;SY?.speak(u)}catch{}
+    // tell the phone this page listens and talks at the same time, so one doesn't shut off the other
+    try{if(navigator.audioSession)navigator.audioSession.type="play-and-record"}catch{}
     ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume();
     if(!navigator.mediaDevices?.getUserMedia)throw new Error("browser");
     muted=false;
-    if(LIVE&&host&&key&&SR&&await hearAlone())mine=mineSoft=()=>Date.now()-spoke<900;
-    else{words(false);mic=await navigator.mediaDevices.getUserMedia(MIC);mine=meter(mic);mineSoft=meter(mic,4,8192)}
+    mic=await navigator.mediaDevices.getUserMedia(MIC);mine=meter(mic);mineSoft=meter(mic,4,8192);
     clearTimeout(slow);$("err").textContent="";
     q={n:0,seat:SEATS,text:DECK[0],by:""};
     const mineQ=host?clean($("open").value,140):"";if(host)try{localStorage.setItem("open:"+code,mineQ)}catch{}
