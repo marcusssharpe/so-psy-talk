@@ -56,12 +56,13 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
       <input id="name" maxlength="20" autocomplete="given-name" required></div>
     <div id="openrow" hidden><label for="open">Your opening question (optional)</label>
       <input id="open" maxlength="140" autocomplete="off"></div>
-    <div id="keyrow" hidden><label for="key">Claude's key</label>
-      <input id="key" type="password" maxlength="300" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
-      <p class="note" style="margin-top:6px">It stays on this phone and is only ever sent to Anthropic. Leave it empty to look around without Claude.</p></div>
     <button type="button" id="keyx" hidden>Claude's key is saved. Tap to remove it</button>
     <button class="main" id="go">Join the talk</button>
     <p id="err" role="alert"></p>
+    <details class="note" id="keyrow" hidden><summary>Set up Claude on this phone</summary>
+      <label for="key" style="margin-top:10px">Claude's key</label>
+      <input id="key" type="password" maxlength="300" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
+      <p style="margin-top:6px">It stays on this phone and is only ever sent to Anthropic. You only need it once.</p></details>
     <details class="note"><summary>Privacy</summary>
       <p>This is a test of So-Psy. Whoever started the talk keeps the transcript, and we may learn from it. We won't sell it or share it outside So-Psy. Your phone turns your speech into text itself; the sound isn't sent to a service for that. Calls connect phone to phone through a free public service, so it and the people on your call may see your internet address. Please keep private health details out of it.</p>
       <p id="liveinfo" hidden>When Claude is called on, the transcript and people's names go to Anthropic, the company that makes Claude.</p>
