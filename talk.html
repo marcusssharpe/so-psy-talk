@@ -115,7 +115,7 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
 <script src="peerjs.min.js"></script>
 <script>{
 const $=i=>document.getElementById(i), SEATS=4;
-const DECK=["If you could solve any major human problem, what would it be, and why?","Pick one word to describe yourself. Why that one?","What rule would you be the last to break?","What are you better at than people would guess?","What do people always come to you for help with?","What small thing would you love to get sorted out?","What did you believe at 15 that you've dropped?","What could you talk about all day?","What's the best advice you ever ignored?","What's a lot harder than it looks?","What could you teach this group in five minutes?","What did you last change your mind about?","What would you take on if everyone here helped?"];
+const DECK=["How do we build this platform together?","If you could solve any major human problem, what would it be, and why?","Pick one word to describe yourself. Why that one?","What rule would you be the last to break?","What are you better at than people would guess?","What do people always come to you for help with?","What small thing would you love to get sorted out?","What did you believe at 15 that you've dropped?","What could you talk about all day?","What's the best advice you ever ignored?","What's a lot harder than it looks?","What could you teach this group in five minutes?","What did you last change your mind about?","What would you take on if everyone here helped?"];
 let code=location.hash.slice(1),host=false;
 if(!/^[a-z0-9]{12}$/.test(code)){
   code=[...crypto.getRandomValues(new Uint8Array(12))].map(n=>"abcdefghjkmnpqrstuvwxyz23456789"[n%31]).join("");
