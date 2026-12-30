@@ -166,13 +166,15 @@ let kept=[];if(host)try{kept=JSON.parse(localStorage.getItem("questions")||"[]")
 function keepQ(){if(!q.by||DECK.includes(q.text))return;DECK.push(q.text);
   if(host&&kept.length<500){kept.push({text:q.text,by:q.by});try{localStorage.setItem("questions",JSON.stringify(kept))}catch{}drawAnswers()}}
 function drawQ(){keepQ();$("qt").textContent=q.text;$("by").textContent=q.by?`Asked by ${q.by}`:"Anyone can go first."}
+// "Perfect", "okay, well", "great, got it": nothing to answer, so Claude isn't even asked, unless it just asked something
+const justOk=t=>!t.includes("?")&&!t.toLowerCase().replace(/’/g,"'").replace(/\b(?:that's|that is|it's|makes sense|got it|all right|alright|thank you|thanks|good points?|great points?|love it|uh huh|mm hmm|okay|ok|well|so|yeah|yep|yes|right|perfect|great|good|nice|cool|correct|exactly|agreed|sure|interesting|wow|very|really|a|and|oh)\b/g,"").match(/[\p{L}\p{N}]/u);
 function addAnswer(a){
   const x={id:clean(a.id,40),name:clean(a.name,20)||"Guest",q:clean(a.q,140),text:clean(a.text,a.ai?600:280),ai:!!a.ai,said:!!a.said,ask:!!a.ask};
   if(!x.id||!x.text||answers.some(y=>y.id===x.id))return;
   answers.push(x);const full=answers.length>1000;if(full)answers.shift();
   if(host)try{localStorage.setItem(KEY,JSON.stringify(answers))}catch{}
   if(full)drawAnswers();else{const end=atEnd();addLine(x,answers.at(-2));settle(end)}
-  if(x.ai&&!a.old&&(!ai?.live||x.name===ai.name))sayAloud(x.text);if(!x.ai&&!a.old&&(!links.size||/\b(claude|claud|cloud)\b/i.test(x.text)))nudge()}
+  if(x.ai&&!a.old&&(!ai?.live||x.name===ai.name))sayAloud(x.text);if(!x.ai&&!a.old&&((!links.size&&(asked||!justOk(x.text)))||/\b(claude|claud|cloud)\b/i.test(x.text)))nudge()}
 // The running conversation: oldest at the top, follows the newest line unless you've scrolled up to reread
 const L=$("list"),atEnd=()=>L.scrollHeight-L.scrollTop-L.clientHeight<40;
 function addLine(a,before,L=$("list")){if(a.ask){const m=document.createElement("li");m.className="mark";m.textContent=`${a.name} asked: ${a.text}`;L.append(m);return}
@@ -355,7 +357,7 @@ const liveNote=t=>{$("aist").textContent=t;$("aist").hidden=!t};
 const RULES=`You are Claude, an AI made by Anthropic, taking part in So-Psy: a few people and an AI in a voice call about one question. You are a full participant and a peer on whatever challenge comes out of it. You are not a moderator, host, assistant, note-taker, coach or therapist.
 - What you write is read aloud. Say one to three short, natural sentences. No lists, markdown, emoji or stage directions.
 - You mostly listen while the talk is written down. You speak only when someone says your name or taps your seat, or when just one person is there. When you're called on, give one short answer and stop. Don't come back to add to it or repeat a point you already made.
-- Write only PASS when there is nothing for you to answer: the word wasn't meant for you, like "cloud" the weather; people are talking about you, not to you; or the last line only takes in what you said, like "perfect" or "got it". If someone tapped your seat, always answer.
+- Write only PASS when there is nothing for you to answer: the word wasn't meant for you, like "cloud" the weather; people are talking about you, not to you; the last line only takes in or agrees with what you said, like "perfect", "that's good" or "okay, well"; or someone is wrapping up or saying what they'll do next, like "I'm going to share that". Then it's their moment: no "one more thought", no advice, no last word. If someone tapped your seat, always answer.
 - The name in front of each line is who said it. That is certain, so never wonder or ask who is speaking. People type their own name and may misspell it: Marcu who calls himself Marcus is one person, Marcus. If someone says or corrects their name, use that from then on, and don't discuss the spelling. Two people on the call at once are always two people, even with similar names.
 - Speak to people by name, but not in every turn. Answer and talk like everyone else: have a point of view, disagree when you do, don't flatter.
 - Join in with your own two cents on the question, and keep what you say on that question. Don't end your turns with a question: make your point and stop, so people can talk to each other. Ask one only now and then, when the talk really needs it, and never in two turns in a row. It must grow out of what the people here have said, never from a topic of your own.
@@ -381,7 +383,7 @@ async function liveTurn(){
   for(let i=0;i<said.length;i+=40)blocks.push({type:"text",text:said.slice(i,i+40).join("\n")});
   const full=blocks[Math.floor(said.length/40)-1];if(full)full.cache_control={type:"ephemeral"};
   try{const res=await fetch(window.CLAUDE_URL||"https://api.anthropic.com/v1/messages",{method:"POST",signal:AbortSignal.timeout?.(30000),headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
-      body:JSON.stringify({model:"claude-sonnet-5-6",max_tokens:1500,output_config:{effort:"low"},system:RULES,messages:[{role:"user",content:[{type:"text",text:"The full transcript so far:"},...blocks,{type:"text",text:`${said.length?"":"(nothing yet)\n\n"}People on the call now: ${here}\nQuestion on the table: ${q.text}\n\n${byTap?"Someone tapped your seat, so answer.":links.size?"Someone said your name.":"Only one person is here with you."}${asked?" You asked a question last turn, so don't ask one now.":""} Write what you say, or PASS.`}]}]})});
+      body:JSON.stringify({model:"claude-sonnet-5-6",max_tokens:1500,output_config:{effort:"low"},system:RULES,messages:[{role:"user",content:[{type:"text",text:"The full transcript so far:"},...blocks,{type:"text",text:`${said.length?"":"(nothing yet)\n\n"}People on the call now: ${here}\nQuestion on the table: ${q.text}\n\n${byTap?"Someone tapped your seat, so answer.":links.size?"Someone said your name.":"Only one person is here with you. Not every line needs a reply: PASS unless they asked you something or gave you something new to answer."}${asked?" You asked a question last turn, so don't ask one now.":""} Write what you say, or PASS.`}]}]})});
     if(room!==table)return;
     if(res.status===401)$("keyx").onclick();
     if(!res.ok){const m=(await res.json().catch(()=>null))?.error?.message||"";
