@@ -22,13 +22,13 @@ label{font-weight:650;display:block;margin-bottom:6px}
 .top{background:var(--y);color:var(--k);padding:36px 22px;border-radius:0 0 28px 28px}
 .top h1,.top h2{font-size:clamp(30px,8.5vw,44px)}
 .top p{margin-top:14px}
-.top .tag{margin-top:4px;font-size:clamp(20px,5.8vw,26px);font-weight:650;line-height:1.2}.top .sub{margin-top:20px;font-size:20px}.top .sub+p{margin-top:6px}
+.top .tag{margin-top:4px;font-size:clamp(20px,5.8vw,26px);font-weight:650;line-height:1.2}.top .sub{margin-top:0;font-size:20px}.top .sub+p{margin-top:6px}
 .body{padding:22px;display:grid;gap:16px}
 .note{font-size:15px;color:#cfc9b2}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #q{position:sticky;top:0;z-index:2;padding:18px 22px}#q h2{font-size:clamp(22px,6vw,30px)}#q p{margin-top:6px;font-size:15px}
 #q #goal{font-size:18px;font-weight:650;line-height:1.25;margin:0 0 12px;padding-bottom:12px;border-bottom:2px solid var(--k)}
-#banner{display:flex;align-items:center;gap:12px;padding-bottom:12px;margin-bottom:12px;border-bottom:2px solid var(--k);line-height:1.2}#banner svg{width:44px;height:44px;flex:none}#banner strong,#banner span{display:block}#banner strong{font-size:20px}#banner span{font-size:15px}
+.banner{display:flex;align-items:center;gap:12px;padding-bottom:12px;margin-bottom:12px;border-bottom:2px solid var(--k);line-height:1.2}.banner svg{width:44px;height:44px;flex:none}.banner strong,.banner span{display:block}.banner strong,.top .banner h1{font-size:20px;line-height:1.2;letter-spacing:0}.banner span{font-size:14px}
 #people{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;list-style:none;margin:0;padding:0;text-align:center;font-size:14px}
 #people b{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 6px;border-radius:50%;border:3px solid #555;font-size:22px}
 #people .in b{border-color:#777;background:#2a2a2a}
@@ -48,7 +48,7 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
 </style></head><body><main>
 
 <section id="start">
-  <div class="top"><h1>So-Psy</h1><p class="tag">Social And Psychological Self&#8209;Improvement Through Technology</p>
+  <div class="top" style="padding-top:18px"><div class="banner"><svg viewBox="17 17 166 166" aria-hidden="true"><path d="M100 20A80 80 0 0 0 100 180A40 40 0 0 1 100 100A40 40 0 0 0 100 20Z" fill="#ffd21f"/><path d="M100 20A80 80 0 0 1 100 180A40 40 0 0 1 100 100A40 40 0 0 0 100 20Z" fill="#111"/><path d="M83.75 48.625H116.25L100 76.25Z" fill="#111" stroke="#111" stroke-width="4" stroke-linejoin="round"/><path d="M83.75 151.375H116.25L100 123.75Z" fill="#ffd21f" stroke="#ffd21f" stroke-width="4" stroke-linejoin="round"/><circle cx="100" cy="100" r="80" fill="none" stroke="#111" stroke-width="6"/></svg><div><h1>So-Psy</h1><span>Social And Psychological Self&#8209;Improvement Through Technology</span></div></div>
     <h2 class="sub">One question. A few people. Just talk.</h2>
     <p>You'll join a voice call with up to three others. A question gets it going, then it's yours.</p></div>
   <form class="body" id="join">
@@ -74,7 +74,7 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
 </section>
 
 <section id="room" hidden>
-  <div class="top" id="q"><div id="banner"><svg viewBox="17 17 166 166" aria-hidden="true"><path d="M100 20A80 80 0 0 0 100 180A40 40 0 0 1 100 100A40 40 0 0 0 100 20Z" fill="#ffd21f"/><path d="M100 20A80 80 0 0 1 100 180A40 40 0 0 1 100 100A40 40 0 0 0 100 20Z" fill="#111"/><path d="M83.75 48.625H116.25L100 76.25Z" fill="#111" stroke="#111" stroke-width="4" stroke-linejoin="round"/><path d="M83.75 151.375H116.25L100 123.75Z" fill="#ffd21f" stroke="#ffd21f" stroke-width="4" stroke-linejoin="round"/><circle cx="100" cy="100" r="80" fill="none" stroke="#111" stroke-width="6"/></svg><div><strong>So-Psy</strong><span>Social And Psychological Self&#8209;Improvement Through Technology</span></div></div><p id="goal" hidden></p><h2 id="qt" aria-live="polite"></h2><p id="by"></p></div>
+  <div class="top" id="q"><div class="banner"><svg viewBox="17 17 166 166" aria-hidden="true"><path d="M100 20A80 80 0 0 0 100 180A40 40 0 0 1 100 100A40 40 0 0 0 100 20Z" fill="#ffd21f"/><path d="M100 20A80 80 0 0 1 100 180A40 40 0 0 1 100 100A40 40 0 0 0 100 20Z" fill="#111"/><path d="M83.75 48.625H116.25L100 76.25Z" fill="#111" stroke="#111" stroke-width="4" stroke-linejoin="round"/><path d="M83.75 151.375H116.25L100 123.75Z" fill="#ffd21f" stroke="#ffd21f" stroke-width="4" stroke-linejoin="round"/><circle cx="100" cy="100" r="80" fill="none" stroke="#111" stroke-width="6"/></svg><div><strong>So-Psy</strong><span>Social And Psychological Self&#8209;Improvement Through Technology</span></div></div><p id="goal" hidden></p><h2 id="qt" aria-live="polite"></h2><p id="by"></p></div>
   <div class="body">
     <p id="taping">There's a transcript of this conversation. Not okay with that? Just close the page.</p>
     <div id="feed"><ul id="list" class="lines" role="log" tabindex="0" aria-label="The conversation so far"></ul><button type="button" class="main" id="newest" hidden>Newest ↓</button></div>
