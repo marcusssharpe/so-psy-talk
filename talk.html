@@ -31,8 +31,8 @@ label{font-weight:650;display:block;margin-bottom:6px}
 .banner{display:flex;align-items:center;gap:12px;padding-bottom:12px;margin-bottom:12px;border-bottom:2px solid var(--k);line-height:1.2}.banner svg{width:44px;height:44px;flex:none}.banner strong,.banner span{display:block}.banner strong,.top .banner h1{font-size:20px;line-height:1.2;letter-spacing:0}.banner span{font-size:14px}
 /* In the talk, the top is one small line: the logo, So-Psy and the question, so the conversation has the screen */
 #q{display:flex;align-items:center;gap:5px;padding:7px 10px;border-radius:0 0 14px 14px}#q #goal,#q #by,#q .banner span{display:none}
-#q .banner{flex:none;gap:4px;margin:0;padding:0;border:0}#q .banner strong::after{content:':'}#q .banner svg{width:18px;height:18px}#q .banner strong{font-size:12.5px;white-space:nowrap}
-#q h2{margin:0;min-width:0;font-size:clamp(11px,2.98vw,16px);line-height:1.25;letter-spacing:-.01em}
+#q .banner{flex:none;gap:4px;margin:0;padding:0;border:0}#q .banner strong::after{content:':'}#q .banner svg{width:22px;height:22px}#q .banner strong{font-size:17px;white-space:nowrap}
+#q h2{margin:0;min-width:0;font-size:17px;line-height:1.25;letter-spacing:-.01em}
 #people{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;list-style:none;margin:0;padding:0;text-align:center;font-size:14px}
 #people b{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 6px;border-radius:50%;border:3px solid #555;font-size:22px}
 #people .in b{border-color:#777;background:#2a2a2a}
@@ -49,6 +49,7 @@ label{font-weight:650;display:block;margin-bottom:6px}
 #people button{position:absolute;inset:-4px;width:auto;min-height:0;padding:0;border:0;border-radius:14px}
 /* A contributor's circle carries a small star */
 #people b{position:relative}#people .star b::after{content:'\2605';content:'\2605' / 'contributor';position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;background:var(--k);color:var(--y);font-size:19px;line-height:24px}
+.lines img,#picshow{display:block;max-width:100%;max-height:45vh;border-radius:10px;margin-top:6px}#picshow{max-height:120px}
 dialog{width:min(92vw,420px);border:2px solid var(--y);border-radius:22px;background:var(--k);color:var(--w);padding:22px}dialog::backdrop{background:#000b}
 dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
 </style></head><body><main>
@@ -85,8 +86,10 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
     <p id="taping">There's a transcript of this conversation. Not okay with that? Just close the page.</p>
     <div id="feed"><ul id="list" class="lines" role="log" tabindex="0" aria-label="The conversation so far"></ul><button type="button" class="main" id="newest" hidden>Newest ↓</button></div>
     <p id="wordnote" role="status" class="note" hidden></p>
-    <form id="ans"><label for="reply">Or type it</label>
-      <div class="two" style="grid-template-columns:1fr auto"><input id="reply" maxlength="280" required autocomplete="off"><button class="main">Post</button></div></form>
+    <form id="ans"><label for="reply">Type or share</label>
+      <div class="two" style="grid-template-columns:1fr auto"><input id="reply" maxlength="280" required autocomplete="off"><button class="main">Post</button></div>
+      <div id="picrow" hidden><img id="picshow" alt="The photo you're about to post" hidden><button type="button" id="picbtn" style="margin-top:10px">Add a photo</button><p id="picnote" role="status" class="note"></p></div>
+      <input type="file" id="pic" accept="image/*" hidden></form>
     <p id="status" role="status"></p>
     <p id="blocked" role="status" hidden>Someone is having trouble connecting.</p>
     <ul id="people"></ul>
@@ -188,7 +191,7 @@ const justOk=t=>!t.includes("?")&&!t.toLowerCase().replace(/’/g,"'").replace(/
 const STOP="thank you|thanks|hold on|hold up|hang on|wait|stop|pause|quiet|enough|one sec|one second|one moment|give us a (?:second|sec|minute|moment)|let us talk|we're good|i'm good|shh+",
   isHold=t=>{t=t.toLowerCase().replace(/’/g,"'");return !t.includes("?")&&/\b(claude|claud|clawed|cloud|clod|clyde|quad)\b/.test(t)&&new RegExp(`\\b(?:${STOP})\\b`).test(t)&&justOk(t.replace(new RegExp(`\\b(?:${STOP}|claude|claud|clawed|cloud|clod|clyde|quad|hey|hi|just|for|now|please|be|talking|a|second|sec|minute|moment|there|so much|very much|sorry|appreciate it|that was)\\b`,"g"),""))};
 function addAnswer(a){
-  const x={id:clean(a.id,40),name:clean(a.name,20)||"Guest",q:clean(a.q,140),text:clean(a.text,a.ai?600:280),ai:!!a.ai,said:!!a.said,ask:!!a.ask};
+  const x={id:clean(a.id,40),name:clean(a.name,20)||"Guest",q:clean(a.q,140),text:clean(a.text,a.ai?600:280),ai:!!a.ai,said:!!a.said,ask:!!a.ask,photo:!!a.photo};
   if(!x.id||!x.text||answers.some(y=>y.id===x.id))return;
   answers.push(x);const full=answers.length>1000;if(full)answers.shift();
   if(host)try{localStorage.setItem(KEY,JSON.stringify(answers))}catch{}
@@ -197,13 +200,26 @@ function addAnswer(a){
   if(!x.ai&&!a.old&&((!links.size&&(asked||!justOk(x.text)))||/\b(claude|claud|cloud)\b/i.test(x.text)))nudge()}
 // The running conversation: oldest at the top, follows the newest line unless you've scrolled up to reread
 const L=$("list"),atEnd=()=>L.scrollHeight-L.scrollTop-L.clientHeight<40;
+// Photos are shrunk on the sender's phone and go straight to the others. They last as long as the talk; the saved transcript only notes "(photo)"
+const pics=new Map(),wanted=new Map(),parts=new Map(),PIC=/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/;
+function putPic(li,url,follow){const im=document.createElement("img");im.alt="Photo";im.onload=()=>{if(follow())settle(true)};im.src=url;li.append(im)}
+function want(id,conn){if(pics.has(id)||Date.now()-(wanted.get(id)||0)<10000)return;wanted.set(id,Date.now());say(conn,{t:"want",id})}
+function sendPic(id,conn){const d=pics.get(id);if(!d)return;const n=Math.ceil(d.length/12000);for(let i=0;i<n;i++)say(conn,{t:"pic",id,i,n,d:d.slice(i*12000,(i+1)*12000)})}
+function getPic(s,m){const id=clean(m.id,40),{i,n}=m;if(!answers.some(a=>a.id===id&&a.photo)||pics.has(id)||!Number.isInteger(n)||n<1||n>50||!Number.isInteger(i)||i<0||i>=n||typeof m.d!=="string"||m.d.length>12000)return;
+  const k=s+":"+id;let p=parts.get(k);if(!p||p.length!==n)parts.set(k,p=Array(n).fill(null));p[i]=m.d;wanted.set(id,Date.now());if(p.includes(null))return;
+  parts.delete(k);const url=p.join("");if(!PIC.test(url))return;pics.set(id,url);
+  const li=[...L.children].find(x=>x.dataset.pic===id);if(li){const end=atEnd();li.lastChild.remove();putPic(li,url,()=>end)}}
+async function shrink(file){const u=URL.createObjectURL(file);try{const im=new Image();im.src=u;await im.decode();
+  for(let size=1200;size>=300;size*=.7){const k=Math.min(1,size/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement("canvas");c.width=Math.max(1,im.naturalWidth*k);c.height=Math.max(1,im.naturalHeight*k);
+    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);const d=c.toDataURL("image/jpeg",.75);if(d.length<500000&&PIC.test(d))return d}
+  throw 0}finally{URL.revokeObjectURL(u)}}
 function addLine(a,before,L=$("list")){if(a.ask){const m=document.createElement("li");m.className="mark";m.textContent=`${a.name} asked: ${a.text}`;L.append(m);return}
   if(a.q&&a.q!==before?.q){const m=document.createElement("li");m.className="mark";m.textContent=a.q;L.append(m)}
-  const li=document.createElement("li"),b=document.createElement("b");b.textContent=a.name+(a.ai?" (AI)":"")+": ";li.append(b,a.text);L.append(li)}
+  const li=document.createElement("li"),b=document.createElement("b");b.textContent=a.name+(a.ai?" (AI)":"")+": ";li.append(b,a.text);if(a.photo){li.dataset.pic=a.id;if(pics.has(a.id))putPic(li,pics.get(a.id),()=>$("newest").hidden);else li.append(" (photo)")}L.append(li)}
 function settle(end){if(end)L.scrollTop=L.scrollHeight;$("newest").hidden=end;$("export").hidden=!host||!(answers.length||kept.length);$("shared").hidden=!answers.some(a=>!a.ask)}
 function drawAnswers(){const end=atEnd();L.replaceChildren();answers.forEach((a,i)=>addLine(a,answers[i-1]));settle(end)}
 L.onscroll=()=>{if(atEnd())$("newest").hidden=true};$("newest").onclick=()=>settle(true);
-function sendLine(text,said=false,about=q.text,ask=false){const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2),name:me,q:about,text,said,ask};addAnswer(a);all({t:"a",...a})}
+function sendLine(text,said=false,about=q.text,ask=false,photo=""){const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2),name:me,q:about,text,said,ask,photo:!!photo};if(photo)pics.set(a.id,photo);addAnswer(a);all({t:"a",...a})}
 // Each phone turns only its own speaker into text. The page opens the microphone once and keeps it open the whole talk.
 // Its own small AI (ai/sound.js) does the listening and is Claude's voice, so nothing waits for the phone to start dictation again
 let talkLog=[],theirs=[],spoken=Promise.resolve();
@@ -287,7 +303,8 @@ function wire(conn,dialer){
     if(m.t==="hi"){l.name=clean(m.name,20)||"Guest";l.muted=!!m.muted;if(!host&&Array.isArray(m.stars))stars=m.stars.slice(0,20).map(n=>clean(n,20));if(!met.has(l.name)){met.add(l.name);if(pending)pending--}}
     if(m.t==="q"&&Number.isSafeInteger(m.n)&&m.n>=0&&m.n<1e6&&(m.n>q.n||(m.n===q.n&&s<q.seat))){
       const text=clean(m.text,140);if(text){q={n:m.n,seat:s,text,by:clean(m.by,20)};drawQ()}}
-    if(m.t==="a"){if(m.said&&!m.old){theirs.push({at:Date.now(),w:new Set(bag(clean(m.text,280)))});if(theirs.length>20)theirs.shift()}addAnswer(m)}
+    if(m.t==="a"){if(m.said&&!m.old){theirs.push({at:Date.now(),w:new Set(bag(clean(m.text,280)))});if(theirs.length>20)theirs.shift()}addAnswer(m);if(m.photo===true)want(clean(m.id,40),conn)}
+    if(m.t==="want")sendPic(clean(m.id,40),conn);if(m.t==="pic")getPic(s,m);
     if(m.t==="ai"&&m.live&&LIVE&&!ai){ai={name:clean(m.name,20)||"Claude",word:"",live:true,from:s};aiOn=true;muteClaude(m.muted===true,false)}
     if(m.t==="ai"&&ai&&!ai.name){ai.name=clean(m.name,20);ai.word=clean(m.word,20)}
     if(m.t==="call")nudge(300);if(m.t==="cmute")muteClaude(m.on===true,false);
@@ -313,6 +330,7 @@ function tick(){
   if(moving||seat<0)return;if(peer.destroyed)return void reseat();
   checkSound();const now=Date.now();
   links.forEach((l,s)=>{if(now-l.heard>16000){if(!l.conn.open)stuck=now;drop(s)}else say(l.conn,hi())});
+  const near=[...links.values()].filter(l=>l.conn.open);if(near.length)answers.slice(-40).forEach(a=>{if(a.photo)want(a.id,near[Math.floor(Math.random()*near.length)].conn)});
   if(peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch{}
   else for(let s=0;s<seat;s++)if(!links.has(s)){const c=peer.connect(idOf(s),{reliable:true,serialization:"json"});if(c)wire(c,true)}
 }
@@ -408,7 +426,7 @@ async function liveTurn(){
   turns++;liveBusy=true;const byTap=tapped;tapped=false;
   const here=[me,...[...links.values()].filter(l=>l.conn.open&&l.name).map(l=>l.name)].join(", ");
   // Claude gets the whole transcript every time, in fixed blocks so the part it has already read costs a fraction
-  const said=answers.map((a,i)=>`${a.q!==answers[i-1]?.q?`[Question: ${a.q}]\n`:""}${a.name}${a.ai?" (AI)":""}${a.ask?" asked the group":""}: ${a.text}`),blocks=[];
+  const said=answers.map((a,i)=>`${a.q!==answers[i-1]?.q?`[Question: ${a.q}]\n`:""}${a.name}${a.ai?" (AI)":""}${a.ask?" asked the group":""}: ${a.text}${a.photo?" (shared a photo, which you can't see)":""}`),blocks=[];
   for(let i=0;i<said.length;i+=40)blocks.push({type:"text",text:said.slice(i,i+40).join("\n")});
   const full=blocks[Math.floor(said.length/40)-1];if(full)full.cache_control={type:"ephemeral"};
   try{const res=await fetch(window.CLAUDE_URL||"https://api.anthropic.com/v1/messages",{method:"POST",signal:AbortSignal.timeout?.(30000),headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
@@ -489,9 +507,16 @@ $("join").onsubmit=async e=>{e.preventDefault();me=clean($("name").value,20);if(
   $("go").disabled=false;$("go").textContent="Join the talk"};
 $("ask").onclick=()=>{$("own").hidden=!$("own").hidden;if(!$("own").hidden)$("mine").focus()};
 $("own").onsubmit=e=>{e.preventDefault();const t=clean($("mine").value,140);if(!t)return;setQ(t,me);sendLine(t,false,t,true);settle(true);askAI();$("mine").value="";$("own").hidden=true};
-$("ans").onsubmit=e=>{e.preventDefault();const text=clean($("reply").value,280);if(!text)return;
-  sendLine(text);settle(true);$("reply").value="";askAI({text})};
-const lines=list=>list.map((a,i)=>a.ask?`\n${a.name} asked: ${a.text}\n`:`${a.q===list[i-1]?.q?"":"\n"+a.q+"\n"}${a.name}${a.ai?" (AI)":""}: ${a.text}`);
+$("ans").onsubmit=e=>{e.preventDefault();const typed=clean($("reply").value,280),text=typed||(picked?"Here's a photo.":"");if(!text)return;
+  sendLine(text,false,q.text,false,picked);settle(true);$("reply").value="";setPic("");$("picrow").hidden=true;if(typed)askAI({text})};
+// Tapping the box offers a photo as well as typing. The phone's own menu does the rest: take one or pick one
+let picked="";
+function setPic(d){picked=d;$("pic").value="";$("picnote").textContent="";$("reply").required=!d;$("picshow").hidden=!d;if(d)$("picshow").src=d;else $("picshow").removeAttribute("src");$("picbtn").textContent=d?"Remove photo":"Add a photo"}
+$("reply").onfocus=()=>{$("picrow").hidden=false};
+addEventListener("pointerdown",e=>{if(!picked&&!$("ans").contains(e.target))$("picrow").hidden=true});
+$("picbtn").onclick=()=>picked?setPic(""):$("pic").click();
+$("pic").onchange=async()=>{const f=$("pic").files[0];if(!f)return;$("picnote").textContent="Getting your photo…";try{setPic(await shrink(f))}catch{setPic("");$("picnote").textContent="That one didn't open. Try another photo."}};
+const lines=list=>list.map((a,i)=>a.ask?`\n${a.name} asked: ${a.text}\n`:`${a.q===list[i-1]?.q?"":"\n"+a.q+"\n"}${a.name}${a.ai?" (AI)":""}: ${a.text}${a.photo?" (photo)":""}`);
 const transcript=()=>lines(answers).concat(kept.length?["\nQuestions people added:\n"+kept.map(k=>`${k.text} (${k.by})`).join("\n")]:[]).join("\n").trim();
 // A talk keeps itself only on the phone of whoever started it; a copy left on a guest's phone is removed. A line's id starts with the time it was said
 function drawTalks(){const all=[];try{for(const k of Object.keys(localStorage)){if(!k.startsWith("answers:"))continue;if(localStorage.getItem("host:"+k.slice(8))!=="1"){localStorage.removeItem(k);continue}
