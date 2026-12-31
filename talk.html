@@ -144,18 +144,23 @@ function meter(stream,min=9,size=512){try{const a=ctx.createAnalyser();a.fftSize
   const d=new Uint8Array(size);return()=>{a.getByteTimeDomainData(d);return Math.max(...d)-128>min}}catch{return()=>false}}
 let mine=()=>false,mineSoft=()=>false; // mineSoft also catches a quiet voice
 
+// Invites passed along and not answered yet. That many open seats say Pending until someone new comes in with a name
+let pending=0,cardOn=-1;const met=new Set();
+function invited(){if(!$("card").open||cardOn<0)return;const open=[...Array(SEATS).keys()].filter(s=>s!==seat&&!links.get(s)?.conn.open);
+  if(open.indexOf(cardOn)>=pending)pending=Math.min(pending+1,open.length);cardOn=-1}
 function drawPeople(){
   const rows=[...Array(SEATS).keys()].map(s=>s===seat?{name:me+" (you)",muted,talk:!muted&&mine()}:
     links.get(s)?.conn.open?{...links.get(s),talk:links.get(s).meter?.()}:null);
   const ul=$("people");
-  while(ul.children.length<SEATS){const li=document.createElement("li"),bt=document.createElement("button");bt.type="button";bt.ariaLabel="Open seat. Invite someone";bt.onclick=openCard;li.append(document.createElement("b"),document.createElement("span"),bt);ul.append(li)}
+  while(ul.children.length<SEATS){const li=document.createElement("li"),bt=document.createElement("button");bt.type="button";bt.ariaLabel="Open seat. Invite someone";bt.onclick=()=>openCard([...ul.children].indexOf(li));li.append(document.createElement("b"),document.createElement("span"),bt);ul.append(li)}
   talkLog.push([Date.now(),!muted&&mineSoft(),rows.some((r,i)=>i!==seat&&r?.talk)]);if(talkLog.length>300)talkLog.shift();
   if(rows.some(r=>r?.talk))noiseAt=Date.now();
-  rows.forEach((r,i)=>{const li=ul.children[i],c=r?(r.talk?"in talk":"in"):"open",
-      a=r?(r.name[0]||"?").toUpperCase():"+",b=r?(r.muted?r.name+", muted":r.name):"Invite";
+  let wait=pending;
+  rows.forEach((r,i)=>{const p=!r&&wait-->0,li=ul.children[i],c=r?(r.talk?"in talk":"in"):"open",
+      a=r?(r.name[0]||"?").toUpperCase():"+",b=r?(r.muted?r.name+", muted":r.name):p?"Pending":"Invite";
     if(li.className!==c)li.className=c;li.children[2].hidden=!!r;
     if(li.children[0].textContent!==a)li.children[0].textContent=a;
-    if(li.children[1].textContent!==b)li.children[1].textContent=b});
+    if(li.children[1].textContent!==b){li.children[1].textContent=b;if(!r)li.children[2].ariaLabel=p?"Invite sent, not joined yet. Tap to invite again":"Open seat. Invite someone"}});
   if(ai){if(ul.children.length===SEATS){const li=document.createElement("li");li.append(document.createElement("b"),document.createElement("span"));if(ai.live){const bt=document.createElement("button");bt.type="button";bt.ariaLabel="Claude. Tap to ask it to talk";bt.onclick=callClaude;li.append(bt)}ul.append(li);ul.className="five"}
     const li=ul.children[SEATS],nm=(ai.name||"Joining")+" (AI)",c="in ai"+(aiSpeaking?" talk":"");if(li.className!==c)li.className=c;
     if(li.children[1].textContent!==nm){li.children[0].textContent=(ai.name||"…")[0];li.children[1].textContent=nm;$("talk").textContent=rec?"Listening. Tap when done":ai.name?`Talk to ${ai.name}`:"Talk to the AI"}}
@@ -188,7 +193,7 @@ const L=$("list"),atEnd=()=>L.scrollHeight-L.scrollTop-L.clientHeight<40;
 function addLine(a,before,L=$("list")){if(a.ask){const m=document.createElement("li");m.className="mark";m.textContent=`${a.name} asked: ${a.text}`;L.append(m);return}
   if(a.q&&a.q!==before?.q){const m=document.createElement("li");m.className="mark";m.textContent=a.q;L.append(m)}
   const li=document.createElement("li"),b=document.createElement("b");b.textContent=a.name+(a.ai?" (AI)":"")+": ";li.append(b,a.text);L.append(li)}
-function settle(end){if(end)L.scrollTop=L.scrollHeight;$("newest").hidden=end;$("export").hidden=!(answers.length||kept.length);$("shared").hidden=!answers.some(a=>!a.ask)}
+function settle(end){if(end)L.scrollTop=L.scrollHeight;$("newest").hidden=end;$("export").hidden=!host||!(answers.length||kept.length);$("shared").hidden=!answers.some(a=>!a.ask)}
 function drawAnswers(){const end=atEnd();L.replaceChildren();answers.forEach((a,i)=>addLine(a,answers[i-1]));settle(end)}
 L.onscroll=()=>{if(atEnd())$("newest").hidden=true};$("newest").onclick=()=>settle(true);
 function sendLine(text,said=false,about=q.text,ask=false){const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2),name:me,q:about,text,said,ask};addAnswer(a);all({t:"a",...a})}
@@ -206,7 +211,10 @@ function job(d,move=[]){return new Promise((ok,no)=>{const kind=d.speak||d.load?
   const id=++jobN;k.jobs.set(id,{ok,no});k.w.postMessage({...d,id},move)})}
 const NOWORDS="Your spoken words aren't showing as text right now. Everyone can still hear you.";
 // Start fetching as soon as the page opens, so it's ready by the time someone has typed a name
-function getReady(){return job({load:["ears"]}).then(()=>{earsReady=true;if(seat>=0)wordNote("");if(LIVE)job({load:["voice"]}).catch(()=>{})}).catch(()=>{if(seat>=0)wordNote(NOWORDS)})}
+function getReady(){return job({load:["ears"]}).then(()=>{earsReady=true;if(seat>=0)wordNote("");if(LIVE)readyVoice()}).catch(()=>{if(seat>=0)wordNote(NOWORDS)})}
+// Claude's backup voice is big, so a phone that has Daniel never loads it. A phone can take a moment to list its voices
+const daniel=()=>!!manVoice()?.name.includes("Daniel");
+function readyVoice(n=0){if(daniel())return;if(IPHONE&&n<5&&!SY?.getVoices().length)return void setTimeout(readyVoice,1000,n+1);job({load:["voice"]}).catch(()=>{})}
 getReady();
 // "Claude" is sometimes heard as a word like it. Where a name would go, at the start or the end, it means Claude
 const LIKE="quad|clawed|clawd|claud|clod|clot|cloud|clyde|chord|cord|court|caught|lord",
@@ -269,7 +277,7 @@ function wire(conn,dialer){
   conn.on("open",()=>{l.heard=Date.now();stuck=0;say(conn,hi());say(conn,{t:"q",...q});answers.forEach(a=>say(conn,{t:"a",...a,old:true}));if(ai?.name&&ai.from==null)say(conn,{t:"ai",name:ai.name,word:ai.word,live:!!ai.live,muted:aiMuted});
     if(dialer)takeCall(s,peer.call(conn.peer,mic))});
   conn.on("data",m=>{l.heard=Date.now();if(!m||typeof m!=="object")return;
-    if(m.t==="hi"){l.name=clean(m.name,20)||"Guest";l.muted=!!m.muted;}
+    if(m.t==="hi"){l.name=clean(m.name,20)||"Guest";l.muted=!!m.muted;if(!met.has(l.name)){met.add(l.name);if(pending)pending--}}
     if(m.t==="q"&&Number.isSafeInteger(m.n)&&m.n>=0&&m.n<1e6&&(m.n>q.n||(m.n===q.n&&s<q.seat))){
       const text=clean(m.text,140);if(text){q={n:m.n,seat:s,text,by:clean(m.by,20)};drawQ()}}
     if(m.t==="a"){if(m.said&&!m.old){theirs.push({at:Date.now(),w:new Set(bag(clean(m.text,280)))});if(theirs.length>20)theirs.shift()}addAnswer(m)}
@@ -290,7 +298,7 @@ function takeCall(s,call){const l=links.get(s);if(!l||!call)return;
 let moving=false;
 async function reseat(){if(moving||seat<0)return;moving=true;const held=room,old=peer;
   all({t:"bye"});[...links.keys()].forEach(s=>drop(s));old.destroy();
-  try{await sit(0);if(room!==held){peer.destroy();if(!room){peer=null;seat=-1}}else drawPeople()}
+  try{await sitDown();if(room!==held){peer.destroy();if(!room){peer=null;seat=-1}}else drawPeople()}
   catch(x){if(x.message==="full"&&room===held){stop();show("start");$("err").textContent="This talk filled up while you were away. Try again when someone leaves."}}
   finally{moving=false}
   if(seat>=0)tick()}
@@ -325,7 +333,7 @@ const play=(x,mark)=>new Promise(ok=>{if(saying!==mark||!ctx)return ok(false);if
   const t=setTimeout(()=>{try{n.stop()}catch{}ok(false)},b.duration*1000+1500);n.onended=()=>{clearTimeout(t);ok(true)};gate(true);n.start()});
 async function sayAloud(text){if(!aiOn||seat<0)return;hush();aboutToSay=true;const mark=saying;
   // Daniel first where the phone has him, so there is no wait. Any other phone uses the page's own voice
-  if(manVoice()?.name.includes("Daniel")){await phoneSay(text,mark);if(saying===mark){aboutToSay=false;gate(false)}return}
+  if(daniel()){await phoneSay(text,mark);if(saying===mark){aboutToSay=false;gate(false)}return}
   const parts=text.match(/[^.!?…]+[.!?…]*["”’)]*\s*/g)?.map(t=>t.trim()).filter(t=>/[\p{L}\p{N}]/u.test(t))||[];
   const make=t=>t&&saying===mark&&!usePhone?Promise.race([job({speak:t}).then(x=>{usePhone=false;return x}).catch(()=>null),new Promise(ok=>setTimeout(ok,8000,null))]):null;let next=make(parts[0]);
   for(let i=0;i<parts.length;i++){const x=await next;if(saying!==mark)return;next=make(parts[i+1]);const ok=x&&await play(x,mark);if(saying!==mark)return;
@@ -418,15 +426,24 @@ $("key").oninput=()=>{if(/^\s*sk-ant-\S{20,}\s*$/.test($("key").value))keepKey()
 function liveJoin(){if(!LIVE||!host)return;
   if(!key)return;ai={name:"Claude",word:"",live:true};aiOn=true;turns=redo=waited=0;tapped=asked=false;muteClaude(false,false);liveNote("");all({t:"ai",...ai})}
 drawKey();
-const sit=s=>new Promise((ok,no)=>{
+// Each phone remembers its seat and a private pass for it, so if the page drops out it gets the same seat back instead of being blocked by its old self
+const PASS="seat:"+code;let pass={s:-1,k:""};
+try{const o=JSON.parse(sessionStorage.getItem(PASS)||"{}");if(Number.isInteger(o.s)&&o.s>=0&&o.s<SEATS&&/^[a-z0-9]{8,40}$/.test(o.k))pass=o}catch{}
+if(!pass.k)pass.k=[...crypto.getRandomValues(new Uint8Array(16))].map(n=>(n%36).toString(36)).join("");
+async function sitDown(){
+  if(pass.s>=0){
+    // while the old connection still holds the seat there is no answer, and letting go frees it. So a second try gets in
+    for(const ms of [3000,15000])try{return await sit(pass.s,ms,true)}catch(e){if(e.message==="taken")break;if(ms>3000)throw e}}
+  await sit(0)}
+const sit=(s,ms=15000,only=false)=>new Promise((ok,no)=>{
   if(s>=SEATS)return no(new Error("full"));
-  const p=new Peer(idOf(s),window.PEER_OPTIONS||{});let done=false;
-  const t=setTimeout(()=>{if(!done){done=true;p.destroy();no(new Error("net"))}},15000);
-  p.on("open",()=>{if(!done){done=true;clearTimeout(t);peer=p;seat=s;ok()}});
+  const p=new Peer(idOf(s),{...window.PEER_OPTIONS,token:pass.k});let done=false;
+  const t=setTimeout(()=>{if(!done){done=true;p.destroy();no(new Error("net"))}},ms);
+  p.on("open",()=>{if(!done){done=true;clearTimeout(t);peer=p;seat=s;pass.s=s;try{sessionStorage.setItem(PASS,JSON.stringify(pass))}catch{}ok()}});
   p.on("error",e=>{
     if(e.type==="peer-unavailable"){const x=[...Array(SEATS).keys()].find(i=>e.message.endsWith(idOf(i)));const l=links.get(x);if(l&&!l.conn.open)drop(x);return}
     if(done){if(e.type==="unavailable-id"&&peer===p)reseat();return}done=true;clearTimeout(t);p.destroy();
-    e.type==="unavailable-id"?sit(s+1).then(ok,no):no(new Error("net"))});
+    e.type!=="unavailable-id"?no(new Error("net")):only?no(new Error("taken")):sit(s+1).then(ok,no)});
   p.on("connection",c=>{if(peer===p)wire(c,false)});
   p.on("call",c=>{const x=seatOf(c.peer);if(peer===p&&links.has(x)){c.answer(mic);takeCall(x,c)}else c.close()});
 });
@@ -452,7 +469,7 @@ $("join").onsubmit=async e=>{e.preventDefault();me=clean($("name").value,20);if(
     q={n:0,seat:SEATS,text:DECK[0],by:""};
     const mineQ=host?clean($("open").value,140):"";if(host)try{localStorage.setItem("open:"+code,mineQ)}catch{}
     if(mineQ)q={n:1,seat:0,text:mineQ,by:me};
-    await sit(0);
+    await sitDown();
     show("room");L.scrollTop=L.scrollHeight;drawQ();drawAnswers();drawPeople();startWords();liveJoin();if(mineQ&&!answers.some(a=>a.ask&&a.text===mineQ))sendLine(mineQ,false,mineQ,true);tick();timers=[setInterval(tick,4000),setInterval(()=>{if(!moving&&seat>=0)checkSound()},1000),setInterval(drawPeople,200)];
     aiReady.then(()=>{if(ai&&host&&links.size===0&&!answers.length)askAI()});
     navigator.wakeLock?.request("screen").then(l=>lock=l).catch(()=>{});
@@ -497,12 +514,12 @@ $("shared").onclick=()=>{const b=$("shared"),note=t=>{$("sharednote").textConten
   brain.postMessage({lines,used})};
 async function share(data,text){if(navigator.share)try{await navigator.share(data);return "shared"}catch(e){if(e.name==="AbortError")return "no"}
   try{await navigator.clipboard.writeText(text);return "copied"}catch{return "manual"}}
-function openCard(){$("link").value=location.href;$("invited").textContent="";$("sharelink").hidden=!navigator.share;$("card").showModal()}
+function openCard(s){cardOn=s;$("link").value=location.href;$("invited").textContent="";$("sharelink").hidden=!navigator.share;$("card").showModal()}
 $("cardx").onclick=()=>$("card").close();
 $("card").onclick=e=>{if(e.target===$("card"))$("card").close()};
-$("sharelink").onclick=async()=>{try{await navigator.share({title:"So-Psy Talk",text:"Would you be willing to talk for a minute and test out a new software platform, So-Psy?",url:location.href});$("invited").textContent="Invite passed along. They'll show up here when they join."}
+$("sharelink").onclick=async()=>{try{await navigator.share({title:"So-Psy Talk",text:"Would you be willing to talk for a minute and test out a new software platform, So-Psy?",url:location.href});$("invited").textContent="Invite passed along. They'll show up here when they join.";invited()}
   catch(e){if(e.name!=="AbortError")$("invited").textContent="Sharing didn't work. Copy the link instead."}};
-$("copylink").onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$("invited").textContent="Link copied. Paste it in a text to whoever you want here."}
+$("copylink").onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$("invited").textContent="Link copied. Paste it in a text to whoever you want here.";invited()}
   catch{$("link").select();$("invited").textContent="Couldn't copy it. The link is selected above, so copy it from there."}};
 drawTalks();
 addEventListener("pagehide",()=>{if(peer){stop();show("start")}});
