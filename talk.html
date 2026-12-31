@@ -47,6 +47,9 @@ label{font-weight:650;display:block;margin-bottom:6px}
 #newest{position:absolute;right:12px;bottom:12px;width:auto;min-height:44px;padding:6px 14px}
 #people li{position:relative}#people .open b{border-style:dashed;border-color:var(--y);color:var(--y)}
 #people button{position:absolute;inset:-4px;width:auto;min-height:0;padding:0;border:0;border-radius:14px}
+/* A contributor's circle carries a small star */
+#people b{position:relative}#people .star b::after{content:'\2605';content:'\2605' / 'contributor';position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;background:var(--k);color:var(--y);font-size:19px;line-height:24px}
+.check{display:flex;align-items:center;gap:10px;margin-bottom:0}.check input{width:26px;height:26px;min-height:0;flex:none;margin:0;accent-color:var(--y)}
 dialog{width:min(92vw,420px);border:2px solid var(--y);border-radius:22px;background:var(--k);color:var(--w);padding:22px}dialog::backdrop{background:#000b}
 dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
 </style></head><body><main>
@@ -60,6 +63,8 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
     <p>This talk is written down.<span id="livenote" hidden> Claude, an AI, is here too and reads what's said.</span> Questions you add may be seen in other So-Psy talks. If that's okay, join.</p>
     <div><label for="name">What should people call you?</label>
       <input id="name" maxlength="20" autocomplete="given-name" required></div>
+    <div id="starrow" hidden><p style="font-weight:650;margin-bottom:6px">Would you like to be a contributor?</p>
+      <label class="check"><input type="checkbox" id="star">Yes</label></div>
     <div id="openrow" hidden><label for="open">Your opening question (optional)</label>
       <input id="open" maxlength="140" autocomplete="off"></div>
     <button type="button" id="keyx" hidden>Claude's key is saved. Tap to remove it</button>
@@ -104,6 +109,7 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
   <h2 id="cardt">Invite someone</h2>
   <p>Send this link. Whoever opens it first takes the next open seat.</p>
   <input id="link" readonly aria-label="Invite link">
+  <label class="check" id="asrow" hidden><input type="checkbox" id="as">Invite as a contributor</label>
   <div class="two"><button class="main" id="sharelink">Share</button><button id="copylink">Copy link</button></div>
   <p id="invited" role="status" class="note"></p>
   <button id="cardx">Close</button>
@@ -137,7 +143,12 @@ let peer,mic,seat=-1,me="",muted=false,ctx,room=null,timers=[],lock;
 let q={n:0,seat:0,text:DECK[0],by:""};
 let stuck=0;
 const links=new Map(); // seat -> {conn,call,audio,name,muted,heard,meter}
-const hi=()=>({t:"hi",name:me,muted});
+// A contributor link asks one extra question. Whoever says yes gets a star on their circle, on everyone's screen
+const ASKED=new URLSearchParams(location.search).has("contributor");let star=false;
+$("starrow").hidden=!ASKED;if(ASKED)try{$("star").checked=localStorage.getItem("contributor")==="1"}catch{}
+// Someone who came in on a contributor link still passes along the ordinary one
+const linkFor=as=>{const p=location.search.slice(1).split("&").filter(x=>x&&x.split("=")[0]!=="contributor");if(as)p.push("contributor");return location.origin+location.pathname+(p.length?"?"+p.join("&"):"")+"#"+code};
+const hi=()=>({t:"hi",name:me,muted,star});
 const show=s=>{["start","room"].forEach(i=>$(i).hidden=i!==s);if(s==="start")drawTalks()};
 const say=(c,m)=>{if(c?.open)try{c.send(m)}catch{}};
 const all=m=>links.forEach(l=>say(l.conn,m));
@@ -151,14 +162,14 @@ let pending=0,cardOn=-1;const met=new Set();
 function invited(){if(!$("card").open||cardOn<0)return;const open=[...Array(SEATS).keys()].filter(s=>s!==seat&&!links.get(s)?.conn.open);
   if(open.indexOf(cardOn)>=pending)pending=Math.min(pending+1,open.length);cardOn=-1}
 function drawPeople(){
-  const rows=[...Array(SEATS).keys()].map(s=>s===seat?{name:me+" (you)",muted,talk:!muted&&mine()}:
+  const rows=[...Array(SEATS).keys()].map(s=>s===seat?{name:me+" (you)",muted,star,talk:!muted&&mine()}:
     links.get(s)?.conn.open?{...links.get(s),talk:links.get(s).meter?.()}:null);
   const ul=$("people");
   while(ul.children.length<SEATS){const li=document.createElement("li"),bt=document.createElement("button");bt.type="button";bt.ariaLabel="Open seat. Invite someone";bt.onclick=()=>openCard([...ul.children].indexOf(li));li.append(document.createElement("b"),document.createElement("span"),bt);ul.append(li)}
   talkLog.push([Date.now(),!muted&&mineSoft(),rows.some((r,i)=>i!==seat&&r?.talk)]);if(talkLog.length>300)talkLog.shift();
   if(rows.some(r=>r?.talk))noiseAt=Date.now();
   let wait=pending;
-  rows.forEach((r,i)=>{const p=!r&&wait-->0,li=ul.children[i],c=r?(r.talk?"in talk":"in"):"open",
+  rows.forEach((r,i)=>{const p=!r&&wait-->0,li=ul.children[i],c=r?(r.talk?"in talk":"in")+(r.star?" star":""):"open",
       a=r?(r.name[0]||"?").toUpperCase():"+",b=r?(r.muted?r.name+", muted":r.name):p?"Pending":"Invite";
     if(li.className!==c)li.className=c;li.children[2].hidden=!!r;
     if(li.children[0].textContent!==a)li.children[0].textContent=a;
@@ -279,7 +290,7 @@ function wire(conn,dialer){
   conn.on("open",()=>{l.heard=Date.now();stuck=0;say(conn,hi());say(conn,{t:"q",...q});answers.forEach(a=>say(conn,{t:"a",...a,old:true}));if(ai?.name&&ai.from==null)say(conn,{t:"ai",name:ai.name,word:ai.word,live:!!ai.live,muted:aiMuted});
     if(dialer)takeCall(s,peer.call(conn.peer,mic))});
   conn.on("data",m=>{l.heard=Date.now();if(!m||typeof m!=="object")return;
-    if(m.t==="hi"){l.name=clean(m.name,20)||"Guest";l.muted=!!m.muted;if(!met.has(l.name)){met.add(l.name);if(pending)pending--}}
+    if(m.t==="hi"){l.name=clean(m.name,20)||"Guest";l.muted=!!m.muted;l.star=m.star===true;if(!met.has(l.name)){met.add(l.name);if(pending)pending--}}
     if(m.t==="q"&&Number.isSafeInteger(m.n)&&m.n>=0&&m.n<1e6&&(m.n>q.n||(m.n===q.n&&s<q.seat))){
       const text=clean(m.text,140);if(text){q={n:m.n,seat:s,text,by:clean(m.by,20)};drawQ()}}
     if(m.t==="a"){if(m.said&&!m.old){theirs.push({at:Date.now(),w:new Set(bag(clean(m.text,280)))});if(theirs.length>20)theirs.shift()}addAnswer(m)}
@@ -456,6 +467,7 @@ function stop(){clearTimeout(liveT);if(ai?.live)ai=null;aiSpeaking=false;hush();
 const NONAME="Type a name in the box above first, then tap Join.";
 $("name").oninvalid=()=>{$("err").textContent=NONAME};
 $("join").onsubmit=async e=>{e.preventDefault();me=clean($("name").value,20);if(!me){$("err").textContent=NONAME;return}
+  star=ASKED&&$("star").checked;if(ASKED)try{localStorage.setItem("contributor",star?"1":"0")}catch{}
   keepKey();const slow=setTimeout(()=>{$("err").textContent="Waiting for your microphone…"},6000);
   $("go").disabled=true;$("go").textContent="Connecting…";$("err").textContent="";
   try{
@@ -516,12 +528,13 @@ $("shared").onclick=()=>{const b=$("shared"),note=t=>{$("sharednote").textConten
   brain.postMessage({lines,used})};
 async function share(data,text){if(navigator.share)try{await navigator.share(data);return "shared"}catch(e){if(e.name==="AbortError")return "no"}
   try{await navigator.clipboard.writeText(text);return "copied"}catch{return "manual"}}
-function openCard(s){cardOn=s;$("link").value=location.href;$("invited").textContent="";$("sharelink").hidden=!navigator.share;$("card").showModal()}
+function openCard(s){cardOn=s;$("asrow").hidden=!host;$("as").checked=false;$("link").value=linkFor(false);$("invited").textContent="";$("sharelink").hidden=!navigator.share;$("card").showModal()}
+$("as").onchange=()=>{$("link").value=linkFor($("as").checked);$("invited").textContent=""};
 $("cardx").onclick=()=>$("card").close();
 $("card").onclick=e=>{if(e.target===$("card"))$("card").close()};
-$("sharelink").onclick=async()=>{try{await navigator.share({title:"So-Psy Talk",text:"Would you be willing to talk for a minute and test out a new software platform, So-Psy?",url:location.href});$("invited").textContent="Invite passed along. They'll show up here when they join.";invited()}
+$("sharelink").onclick=async()=>{try{await navigator.share({title:"So-Psy Talk",text:"Would you be willing to talk for a minute and test out a new software platform, So-Psy?",url:$("link").value});$("invited").textContent="Invite passed along. They'll show up here when they join.";invited()}
   catch(e){if(e.name!=="AbortError")$("invited").textContent="Sharing didn't work. Copy the link instead."}};
-$("copylink").onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$("invited").textContent="Link copied. Paste it in a text to whoever you want here.";invited()}
+$("copylink").onclick=async()=>{try{await navigator.clipboard.writeText($("link").value);$("invited").textContent="Link copied. Paste it in a text to whoever you want here.";invited()}
   catch{$("link").select();$("invited").textContent="Couldn't copy it. The link is selected above, so copy it from there."}};
 drawTalks();
 addEventListener("pagehide",()=>{if(peer){stop();show("start")}});
