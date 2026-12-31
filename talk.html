@@ -308,7 +308,7 @@ let saying=0,playing=null;
 // If the page's own voice fails, or isn't ready in a few seconds, the phone's built-in voice says it instead, so Claude is never silent
 const SY=window.speechSynthesis,IPHONE=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 let phoneSaying=null,usePhone=false,aboutToSay=false;SY?.getVoices(); // the first ask can come back empty, so ask early
-const manVoice=()=>{const v=SY?.getVoices()||[];for(const n of [...(IPHONE?["Daniel"]:[]),"Evan","Nathan","Tom","Aaron","Alex","Daniel","Google UK English Male","Guy","David"]){const x=v.find(y=>y.lang.startsWith("en")&&y.name.includes(n));if(x)return x}};
+const manVoice=()=>{const v=SY?.getVoices()||[];for(const n of [...(IPHONE?["Daniel"]:[]),"Evan","Nathan","Tom","Aaron","Alex","Daniel","Google UK English Male","Guy","David"]){const m=v.filter(y=>y.lang.startsWith("en")&&y.name.includes(n)),x=m.find(y=>/premium/i.test(y.name+y.voiceURI))||m.find(y=>/enhanced/i.test(y.name+y.voiceURI))||m[0];if(x)return x}};
 const phoneSay=(text,mark)=>new Promise(ok=>{if(saying!==mark||!SY||!window.SpeechSynthesisUtterance)return ok();
   const u=phoneSaying=new SpeechSynthesisUtterance(text),v=manVoice();u.lang="en-US";if(v){u.voice=v;u.lang=v.lang}
   // some phones never report the end, so stop waiting once the voice has gone quiet
@@ -321,7 +321,10 @@ function gate(on){if(aiSpeaking&&!on)aiDone=Date.now();aiSpeaking=on;if(on)reset
 const play=(x,mark)=>new Promise(ok=>{if(saying!==mark||!ctx)return ok(false);if(ctx.state!=="running")ctx.resume().catch(()=>{});
   const b=ctx.createBuffer(1,x.pcm.length,x.rate);b.copyToChannel(x.pcm,0);const n=playing=ctx.createBufferSource();n.buffer=b;n.connect(ctx.destination);
   const t=setTimeout(()=>{try{n.stop()}catch{}ok(false)},b.duration*1000+1500);n.onended=()=>{clearTimeout(t);ok(true)};gate(true);n.start()});
-async function sayAloud(text){if(!aiOn||seat<0)return;hush();aboutToSay=true;const mark=saying,parts=text.match(/[^.!?…]+[.!?…]*["”’)]*\s*/g)?.map(t=>t.trim()).filter(t=>/[\p{L}\p{N}]/u.test(t))||[];
+async function sayAloud(text){if(!aiOn||seat<0)return;hush();aboutToSay=true;const mark=saying;
+  // Daniel first where the phone has him, so there is no wait. Any other phone uses the page's own voice
+  if(manVoice()?.name.includes("Daniel")){await phoneSay(text,mark);if(saying===mark){aboutToSay=false;gate(false)}return}
+  const parts=text.match(/[^.!?…]+[.!?…]*["”’)]*\s*/g)?.map(t=>t.trim()).filter(t=>/[\p{L}\p{N}]/u.test(t))||[];
   const make=t=>t&&saying===mark&&!usePhone?Promise.race([job({speak:t}).then(x=>{usePhone=false;return x}).catch(()=>null),new Promise(ok=>setTimeout(ok,8000,null))]):null;let next=make(parts[0]);
   for(let i=0;i<parts.length;i++){const x=await next;if(saying!==mark)return;next=make(parts[i+1]);const ok=x&&await play(x,mark);if(saying!==mark)return;
     if(!ok){if(!x)usePhone=true;await phoneSay(parts.slice(i).join(" "),mark);if(saying!==mark)return;break}}
