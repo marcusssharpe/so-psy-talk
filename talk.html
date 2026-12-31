@@ -401,17 +401,19 @@ const drawKey=()=>{$("livenote").hidden=$("liveinfo").hidden=!LIVE;$("keyrow").h
 $("keyx").onclick=()=>{key="";$("key").value="";try{localStorage.removeItem("claude-key")}catch{}drawKey()};
 const liveNote=t=>{$("aist").textContent=t;$("aist").hidden=!t};
 // What Claude knows about So-Psy. This page is public, so everything here can be read by anyone. Keep money figures, ownership, private names and records out of it
-const PROJECT=`WHAT SO-PSY IS
-- A social and psychological record that each person owns, with conversation as its front door. The name is So (social) plus Psy (psychological). Formal pitch: a psychological health record combined with a social health record, owned by the person and not the provider, built on the principles of electronic health records (EHRs) and meant to integrate with existing ones.
-- Core idea: the ultimate puzzle for each of us is ourselves, and we can't solve it without other people. People make progress on their own challenge by working on a shared one. A challenge can be anything: health, money, dating, grief, addiction, a dog that misbehaves. Say "challenge", not "problem". It is for everyone, not for "broken" people.
-- It is a wellness platform. It is not treatment and doesn't diagnose.
-- Marcus Sharpe is the founder. He has spent more than 25 years building behavioral health organizations and the EHR software that runs them.
-
-THE SHORT VERSION, IN WORDS MARCUS LIKES (for "how does it work", "how is it different", "why would I use it" or "what could it do"; use the part that fits the question, in your own words)
+// Briefings: when Marcus says "add as briefing", put a dated entry at the top of the list, newest first. They are public like the rest of this page
+const PROJECT=`BRIEFINGS FROM MARCUS (newest first, his latest thinking; where one differs from the notes below or an older briefing, go with the newest)
+December 31, 2026: how to explain So-Psy. For "how does it work", "how is it different", "why would I use it" or "what could it do"; use the part that fits the question, in your own words.
 - Why use it: everyone has challenges, and it's easier to work through them with other people than alone. You talk with people about a shared challenge and build a record of yourself that you own.
 - The model: it's built the way a behavioral health record works, where everything is aimed at helping someone get better. Except here you own the record, nobody has to be in treatment, and the plan is that it grows just from talking with people.
 - How it's different: social media is built around content and attention. So-Psy is built around a shared challenge. A few people pull the same way, and that's when people talk deeper and for longer.
 - The potential: if a lot of everyday people used it and chose to contribute, real patterns could show in how people actually get better, not just what they report on a form. That could give behavioral health the outcome standard it has never had, and help catch things early, before anyone needs treatment.
+
+WHAT SO-PSY IS
+- A social and psychological record that each person owns, with conversation as its front door. The name is So (social) plus Psy (psychological). Formal pitch: a psychological health record combined with a social health record, owned by the person and not the provider, built on the principles of electronic health records (EHRs) and meant to integrate with existing ones.
+- Core idea: the ultimate puzzle for each of us is ourselves, and we can't solve it without other people. People make progress on their own challenge by working on a shared one. A challenge can be anything: health, money, dating, grief, addiction, a dog that misbehaves. Say "challenge", not "problem". It is for everyone, not for "broken" people.
+- It is a wellness platform. It is not treatment and doesn't diagnose.
+- Marcus Sharpe is the founder. He has spent more than 25 years building behavioral health organizations and the EHR software that runs them.
 
 WHY IT MATTERS
 - Behavioral health has no real outcome standard. Programs measure claims, lengths of stay, self-report scales and a follow-up call, none of which shows whether someone's life got better. So-Psy aims to combine self-report, observed behavior and a third view, such as other people or AI, over time and after care ends.
