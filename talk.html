@@ -251,10 +251,13 @@ const soPsy=t=>t.replace(/^ace of (?:sight|side|sigh|psy)\b/i,"Hey So-Psy").repl
   // right after "hey" or "thanks" it can only be the name, so more sound-alikes count there
   .replace(/\b(hey|hi|hello|thanks|thank you),? (?:(?:so|sew|sow)[\s,-]+(?:sai|sy|si|sky|sight|psych|sign|(?:see|say|sick)(?=[,.?!]|$))|sopsy|sophie|sofie|sosai)\b/gi,(all,hey)=>/soph|sofi/i.test(all)&&[me,...[...links.values()].map(l=>l.name)].some(n=>/^so(ph|f)/i.test(n))?all:hey+" So-Psy");
 // It also answers to Sophie, Soapy and Claude (and how the phone mishears Claude), unless someone on the call has that name.
-// This is only for noticing it's being spoken to; the transcript keeps the word that was said
+// This is only for noticing it's being spoken to
+const sophieHere=()=>[me,...[...links.values()].map(l=>l.name)].some(n=>/\bso(?:ph|f)/i.test(n||""));
+// In spoken lines "Sophie" and the like are written So-Psy, unless a Sophie is on the call: then it means her
+const spokenName=t=>sophieHere()?soPsy(t):soPsy(t).replace(/\b(?:soph(?:ie|y|ia)|sofie|sofia)\b/gi,"So-Psy");
 const nick=t=>{const here=[me,...[...links.values()].map(l=>l.name)].join(" ").toLowerCase();
   return soPsy(t).replace(/\b(?:(soph(?:ie|y|ia)|sofie|soapy)|(claude?|clawe?d|clod|clyde|cloud|quad))\b/gi,(w,a)=>(a?/\bso(?:ph|f)/:/\bcl(?:aud|yde)/).test(here)?w:"So-Psy")};
-function heardMe(text,from,to){text=soPsy(text);const part=talkLog.filter(x=>x[0]>from-400&&x[0]<to+300),m=part.filter(x=>x[1]).length,o=part.filter(x=>x[2]).length;
+function heardMe(text,from,to){text=spokenName(text);const part=talkLog.filter(x=>x[0]>from-400&&x[0]<to+300),m=part.filter(x=>x[1]).length,o=part.filter(x=>x[2]).length;
   // skip it when it was someone else's voice coming out of this phone's speaker
   if(!/[\p{L}\p{N}]/u.test(text)||seat<0||(o&&(!m||o>m*3)))return;
   if(o>m)setTimeout(()=>{if(seat>=0&&!isTheirs(text))postMine(text)},2500);else postMine(text)}
@@ -412,9 +415,8 @@ const drawKey=()=>{$("livenote").hidden=$("liveinfo").hidden=!LIVE;$("keyrow").h
 $("keyx").onclick=()=>{key="";$("key").value="";try{localStorage.removeItem("claude-key")}catch{}drawKey()};
 const liveNote=t=>{$("aist").textContent=t;$("aist").hidden=!t};
 // What the AI knows about the project. This page is public, so everything here can be read by anyone. Keep money figures, ownership, private names and records out of it
-// Briefings: when Marcus says "add as briefing", put a dated entry at the top of the list, newest first. They are public like the rest of this page
-const PROJECT=`BRIEFINGS FROM MARCUS (newest first, his latest thinking; where one differs from the notes below or an older briefing, go with the newest)
-December 31, 2026: how to explain So-Psy. For "how does it work", "how is it different", "why would I use it" or "what could it do"; use the part that fits the question, in your own words.
+// Briefings are design talks and stay out of the app. Only what changes how So-Psy explains or behaves goes in, folded into these notes
+const PROJECT=`HOW TO EXPLAIN SO-PSY (for "how does it work", "how is it different", "why would I use it" or "what could it do"; use the part that fits the question, in your own words)
 - Why use it: everyone has challenges, and it's easier to work through them with other people than alone. You talk with people about a shared challenge and build a record of yourself that you own.
 - The model: it's built the way a behavioral health record works, where everything is aimed at helping someone get better. Except here you own the record, nobody has to be in treatment, and the plan is that it grows just from talking with people.
 - How it's different: social media is built around content and attention. So-Psy is built around a shared challenge. A few people pull the same way, and that's when people talk deeper and for longer.
@@ -491,16 +493,21 @@ const RULES=`You are So-Psy, the AI in a So-Psy voice call: a few people talking
 
 PROJECT
 ${PROJECT}`;
+// So-Psy reads its notes once, as it joins, and they stay read for an hour after each use, so no reply waits for them. Same model and effort as the replies, or it wouldn't count
+const NOTES=[{type:"text",text:RULES,cache_control:{type:"ephemeral",ttl:"1h"}}];
+function readNotes(){fetch(window.CLAUDE_URL||"https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+  body:JSON.stringify({model:"claude-sonnet-5-6",max_tokens:0,output_config:{effort:"low"},system:NOTES,messages:[{role:"user",content:"warmup"}]})}).catch(()=>{})}
 // Anyone can say "thanks, So-Psy" or "So-Psy, hold on", out loud or typed. It stops, even mid-sentence, and only listens until it hears its name again or is tapped
 function muteClaude(on,tell=true){aiMuted=on;
   if(on){clearTimeout(liveT);waited=0;tapped=false;hush()}if(tell)all({t:"cmute",on})}
 function callClaude(){if(aiSpeaking||!ai?.live)return;if(aiMuted)muteClaude(false);if(ai.from!=null)say(links.get(ai.from)?.conn,{t:"call"});else nudge(300)}
-function nudge(ms=1500){if(!key||!ai?.live||aiMuted||ai.from!=null||seat<0)return;clearTimeout(liveT);if(ms===300)tapped=true;waited=waited||Date.now();liveT=setTimeout(liveTurn,ms)}
+function nudge(ms=500){if(!key||!ai?.live||aiMuted||ai.from!=null||seat<0)return;clearTimeout(liveT);if(ms===300)tapped=true;waited=waited||Date.now();liveT=setTimeout(liveTurn,ms)}
 const talking=()=>aiSpeaking||aboutToSay; // a new reply waits for this, so it never cuts off the one being said
-const quiet=()=>!talking()&&Date.now()-noiseAt>1200;
+// Quiet means a real gap, and nothing just said is still being turned into text
+const quiet=()=>!talking()&&!talkingNow&&Date.now()-noiseAt>1200&&!(earsReady&&workers.ears?.jobs.size);
 async function liveTurn(){
   if(seat<0||!ai?.live||aiMuted)return;
-  if(liveBusy||talking()||(!quiet()&&Date.now()-waited<15000)){clearTimeout(liveT);liveT=setTimeout(liveTurn,500);return}
+  if(liveBusy||talking()||(!quiet()&&Date.now()-waited<15000)){clearTimeout(liveT);liveT=setTimeout(liveTurn,150);return}
   waited=0;const last=answers.at(-1),table=room;
   if(turns>=TURNS)return liveNote("So-Psy has reached its limit for this talk. Everyone else can keep talking.");
   turns++;liveBusy=true;const byTap=tapped;tapped=false;
@@ -510,7 +517,7 @@ async function liveTurn(){
   for(let i=0;i<said.length;i+=40)blocks.push({type:"text",text:said.slice(i,i+40).join("\n")});
   const full=blocks[Math.floor(said.length/40)-1];if(full)full.cache_control={type:"ephemeral"};
   try{const res=await fetch(window.CLAUDE_URL||"https://api.anthropic.com/v1/messages",{method:"POST",signal:AbortSignal.timeout?.(30000),headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
-      body:JSON.stringify({model:"claude-sonnet-5-6",max_tokens:1500,output_config:{effort:"low"},system:[{type:"text",text:RULES,cache_control:{type:"ephemeral"}}],messages:[{role:"user",content:[{type:"text",text:"The full transcript so far:"},...blocks,{type:"text",text:`${said.length?"":"(nothing yet)\n\n"}People on the call now: ${here}\nQuestion on the table: ${q.text}\n\n${byTap?"Someone tapped your seat, so answer.":links.size?"Someone said your name.":"Only one person is here with you. Not every line needs a reply: PASS unless they asked you something or gave you something new to answer."}${asked?" You asked a question last turn, so don't ask one now.":""} Write what you say, or PASS.`}]}]})});
+      body:JSON.stringify({model:"claude-sonnet-5-6",max_tokens:1500,output_config:{effort:"low"},system:NOTES,messages:[{role:"user",content:[{type:"text",text:"The full transcript so far:"},...blocks,{type:"text",text:`${said.length?"":"(nothing yet)\n\n"}People on the call now: ${here}\nQuestion on the table: ${q.text}\n\n${byTap?"Someone tapped your seat, so answer.":links.size?"Someone said your name.":"Only one person is here with you. Not every line needs a reply: PASS unless they asked you something or gave you something new to answer."}${asked?" You asked a question last turn, so don't ask one now.":""} Write what you say, or PASS.`}]}]})});
     if(room!==table)return;
     if(res.status===401)$("keyx").onclick();
     if(!res.ok){const m=(await res.json().catch(()=>null))?.error?.message||"";
@@ -519,9 +526,9 @@ async function liveTurn(){
     const found=clean(raw.match(/^\s*QUESTION:\s*(.+)$/m)?.[1],200),ask=found.length<=140?found:"",text=clean(raw.replace(/^\s*QUESTION:\s*/m,""),600);
     liveNote("");if(!text||/^\W*PASS\b/.test(text)){redo=0;return}
     // don't talk over anyone: wait for a gap, and if people have moved on, think again
-    for(let i=0;talking()||(i<20&&!quiet());i++)await new Promise(ok=>setTimeout(ok,500));
+    for(let i=0;talking()||(i<67&&!quiet());i++)await new Promise(ok=>setTimeout(ok,150));
     if(room!==table||!ai?.live||aiMuted)return;
-    if(answers.at(-1)!==last&&!links.size&&redo++<2){tapped=tapped||byTap;return}
+    const now=answers.at(-1);if(now!==last&&(!links.size||now.name===last?.name)&&redo<2){redo++;tapped=tapped||byTap;if(links.size)nudge();return}
     redo=0;const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2),name:ai.name,q:q.text,text,ai:true};asked=!!ask||text.includes("?");addAnswer(a);all({t:"a",...a});if(ask)setQ(ask,ai.name)
   }catch{if(room===table)liveNote("So-Psy couldn't be reached. It will try again when someone speaks.")}
   finally{liveBusy=false}}
@@ -596,7 +603,7 @@ function keepKey(){if(!LIVE||!host)return;const k=$("key").value.trim();if(k&&!k
 // Saved the moment it's pasted, so it's only ever needed once on this phone
 $("key").oninput=()=>{if(/^\s*sk-ant-\S{20,}\s*$/.test($("key").value))keepKey()};
 function liveJoin(){if(!LIVE||!host)return;
-  if(!key)return;ai={name:"So-Psy",word:"",live:true};aiOn=true;turns=redo=waited=0;tapped=asked=false;muteClaude(false,false);liveNote("");all({t:"ai",...ai})}
+  if(!key)return;ai={name:"So-Psy",word:"",live:true};aiOn=true;turns=redo=waited=0;tapped=asked=false;muteClaude(false,false);liveNote("");all({t:"ai",...ai});readNotes()}
 drawKey();
 // Each phone remembers its seat and a private pass for it, so if the page drops out it gets the same seat back instead of being blocked by its old self
 const PASS="seat:"+code;let pass={s:-1,k:""};
