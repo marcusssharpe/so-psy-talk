@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>Your So-Psy profile</title>
+<!-- The whole profile is inside the link, after the #. Browsers never send that part to a server, so So-Psy has no copy. -->
+<style>
+:root{color-scheme:dark;--y:#ffd21f;--k:#111;--w:#fff8dc}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--k);color:var(--w);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+main{max-width:560px;margin:auto}p,h1,h2{margin:0}
+header{background:var(--y);color:var(--k);padding:18px 22px 24px;border-radius:0 0 28px 28px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;margin-bottom:14px}.brand svg{width:36px;height:36px;flex:none}
+h1{font-size:clamp(28px,8vw,40px);line-height:1.1;letter-spacing:-.02em}header p{margin-top:8px}
+#out{padding:22px;display:grid;gap:26px}
+h2{font-size:22px;line-height:1.2;color:var(--y)}.term{font-size:15px;color:#cfc9b2;margin-top:2px}
+ul{list-style:none;margin:10px 0 0;padding:0}li+li{margin-top:12px}li strong{display:block}
+section>p:not(.term){margin-top:8px}.big{font-size:20px;line-height:1.45}
+footer{padding:0 22px 36px;display:grid;gap:14px;font-size:15px;color:#cfc9b2}
+button{font:inherit;font-size:17px;font-weight:650;min-height:52px;border-radius:14px;border:2px solid var(--y);background:none;color:var(--y);padding:10px 14px;cursor:pointer}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style></head><body><main>
+<header><div class="brand"><svg viewBox="17 17 166 166" aria-hidden="true"><path d="M100 20A80 80 0 0 0 100 180A40 40 0 0 1 100 100A40 40 0 0 0 100 20Z" fill="#ffd21f"/><path d="M100 20A80 80 0 0 1 100 180A40 40 0 0 1 100 100A40 40 0 0 0 100 20Z" fill="#111"/><path d="M83.75 48.625H116.25L100 76.25Z" fill="#111" stroke="#111" stroke-width="4" stroke-linejoin="round"/><path d="M83.75 151.375H116.25L100 123.75Z" fill="#ffd21f" stroke="#ffd21f" stroke-width="4" stroke-linejoin="round"/><circle cx="100" cy="100" r="80" fill="none" stroke="#111" stroke-width="6"/></svg>So-Psy</div>
+<h1 id="who">Your profile</h1><p id="when"></p></header>
+<div id="out"></div>
+<footer id="foot" hidden>
+  <p>You're the authority on yourself. This is one reading, by an AI, of one talk. If something's off, it's off.</p>
+  <button id="keep">Keep this link</button><p id="kept" role="status" hidden></p>
+  <p>Your profile is inside this link, and So-Psy has no copy. Keep the link to read it again. Anyone you give it to can read it too.</p>
+</footer></main>
+<script>{
+const $=i=>document.getElementById(i),str=(v,n=600)=>typeof v==="string"?v.trim().slice(0,n):"",arr=v=>Array.isArray(v)?v.slice(0,12):[];
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;e.textContent=x;return e};
+addEventListener("hashchange",()=>location.reload());
+let p=null;try{p=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(atob(location.hash.slice(1).replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))))}catch{}
+if(!p||typeof p!=="object")$("out").append(el("p","","This link isn't complete, so there's no profile to show. Open the whole link again."));
+else{
+  const name=str(p.name,20);if(name){$("who").textContent=name+"'s profile";document.title=name+"'s So-Psy profile"}
+  const at=new Date(p.at);if(!isNaN(at))$("when").textContent="From a talk on "+at.toLocaleDateString([],{month:"long",day:"numeric",year:"numeric"});
+  const part=(title,term,...kids)=>{kids=kids.filter(Boolean);if(!kids.length)return;const s=document.createElement("section");s.append(el("h2","",title));if(term)s.append(el("p","term",term));s.append(...kids);$("out").append(s)};
+  const list=(v,a,b,q)=>{const ul=document.createElement("ul");arr(v).forEach(x=>{const one=str(typeof x==="string"?x:x?.[a]),two=b?str(x?.[b]):"";if(!one)return;const li=document.createElement("li");if(two)li.append(el("strong","",one),q?`“${two}”`:two);else li.textContent=one;ul.append(li)});return ul.children.length?ul:null};
+  const para=(v,c="")=>str(v)?el("p",c,str(v,1200)):null;
+  part("Put together","",para(p.together,"big"));
+  part("How you describe yourself","Your Personal Profile (PPP): who you are now",list(p.own));
+  part("What you did in the talk","Behaviors: only what happened, in your words",list(p.did,"what","quote",true));
+  part("Patterns","Traits: what those behaviors add up to so far",list(p.traits,"name","why"));
+  part("What matters to you","Values and beliefs you spoke up for",list(p.values));
+  part("Where you're headed","Your Personal Virtual Profile (PVP): who you're aiming to be",para(p.toward));
+  part("Your challenges","What you said you're working on or want to solve",list(p.challenges));
+  part("Still blank","There wasn't enough in this talk to say",list(p.blank));
+  $("foot").hidden=false}
+$("keep").onclick=async()=>{const say=t=>{$("kept").textContent=t;$("kept").hidden=false};
+  if(navigator.share)try{await navigator.share({title:"My So-Psy profile",url:location.href});return}catch(e){if(e.name==="AbortError")return}
+  try{await navigator.clipboard.writeText(location.href);say("Link copied. Paste it somewhere only you can see.")}catch{say("Couldn't copy it. Bookmark this page instead.")}};
+}</script></body></html>
