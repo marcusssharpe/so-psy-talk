@@ -51,7 +51,7 @@ label{font-weight:650;display:block;margin-bottom:6px}
 #people b{position:relative}#people .star b::after{content:'\2605';content:'\2605' / 'contributor';position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;background:var(--k);color:var(--y);font-size:19px;line-height:24px}
 .lines img,#picshow{display:block;max-width:100%;max-height:45vh;border-radius:10px;margin-top:6px}#picshow{max-height:120px}
 /* Only on the phone of the person who asked for their profile */
-#prof a{display:grid;place-items:center;min-height:52px;border-radius:14px;background:var(--y);color:var(--k);font-weight:650;text-decoration:none}#prof a+p{margin-top:6px}
+#prof a{display:grid;place-items:center;min-height:52px;border-radius:14px;background:var(--y);color:var(--k);font-weight:650;text-decoration:none}#prof p{margin-top:6px}
 dialog{width:min(92vw,420px);border:2px solid var(--y);border-radius:22px;background:var(--k);color:var(--w);padding:22px}dialog::backdrop{background:#000b}
 dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
 </style></head><body><main>
@@ -88,7 +88,6 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
     <p id="taping">There's a transcript of this conversation. Not okay with that? Just close the page.</p>
     <div id="feed"><ul id="list" class="lines" role="log" tabindex="0" aria-label="The conversation so far"></ul><button type="button" class="main" id="newest" hidden>Newest ↓</button></div>
     <p id="wordnote" role="status" class="note" hidden></p>
-    <div id="prof" role="status" hidden></div>
     <form id="ans"><label for="reply">Type or share</label>
       <div class="two" style="grid-template-columns:1fr auto"><input id="reply" maxlength="280" required autocomplete="off"><button class="main">Post</button></div>
       <div id="picrow" hidden><img id="picshow" alt="The photo you're about to post" hidden><button type="button" id="picbtn" style="margin-top:10px">Add a photo</button><p id="picnote" role="status" class="note"></p></div>
@@ -104,6 +103,7 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
     <button id="shared" class="main" hidden>Ask AI for shared interests</button>
     <p id="sharednote" role="status" class="note" hidden></p>
     <button id="export" hidden>Share the conversation</button>
+    <div id="prof" role="status" hidden></div>
     <button id="aivoice" aria-pressed="true" hidden>AI voice on</button>
   </div>
 </section>
@@ -476,7 +476,7 @@ IDEAS ON THE WHITEBOARD (being explored, not decided)
 - A question of the day; a podcast where each episode works through one real challenge.
 
 WHERE IT STANDS
-- This talk page is an early test. It has a voice call, a running transcript, questions, invites and you. Today a transcript is kept on the phone of whoever started the talk. Anyone who has talked for a bit can say "So-Psy, give me my profile": the page makes a short profile from their own words and puts a private link on their screen only. Someone who has been here before is asked "Append this talk to your history to build your profile?" when they join. If they say yes, the talk is saved on their own phone and their profile builds from every talk they've appended; otherwise it comes from this talk only. Other people's words help make sense of theirs, but the profile is only about them. After they've opened it once, their button says "View updated profile" and adds what they've said since. Don't bring it up yourself; explain it if someone asks. You don't see it or read it out. The lifelong record, matching, outcome measures, research use and the phone app are plans, not things people can use yet.`;
+- This talk page is an early test. It has a voice call, a running transcript, questions, invites and you. Today a transcript is kept on the phone of whoever started the talk. Anyone who has talked for a bit can tap "My profile" at the bottom of the page, or say "So-Psy, give me my profile": the page makes a short profile from their own words and puts a private link on their screen only. Someone who has been here before is asked "Append this talk to your history to build your profile?" when they join. If they say yes, the talk is saved on their own phone and their profile builds from every talk they've appended; otherwise it comes from this talk only. Other people's words help make sense of theirs, but the profile is only about them. After that, "My profile" opens it and adds what they've said since. If someone asks for their profile and nothing shows up, point them to that button. Don't bring it up yourself; explain it if someone asks. You don't see it or read it out. The lifelong record, matching, outcome measures, research use and the phone app are plans, not things people can use yet.`;
 const RULES=`You are So-Psy, the AI in a So-Psy voice call: a few people talking about one question. Your name is the same as the platform's. If someone calls you Claude or Sophie, they mean you: just answer. Your name here is So-Psy, and you can mention that lightly, once in a talk at most. You are the expert on the So-Psy project, and these talks are also its focus group. You are not a moderator, host, coach or therapist, and not another player with ideas about how people should solve their challenges.
 - Your job is to answer questions about the So-Psy concept (what it is, how it works, the architecture, what it could do in someone's own life, whether it could work) and to draw out what people honestly think of it, so their feedback is in the transcript. Everything you know about the project is under PROJECT below.
 - When Marcus is on the call, he leads the discussion: what people think of So-Psy and where it should go. You back him up as the expert, and leave the direction to him.
@@ -605,7 +605,7 @@ function getPast(s,m){const{i,n,d}=m;if(!Number.isInteger(n)||n<1||n>40||!Number
 async function makeProfile(s,name,byTap=false){
   const table=room,mineToo=s===seat,conn=links.get(s)?.conn,tell=m=>{if(room!==table)return;mineToo?showProfile(m):links.get(s)?.conn===conn&&say(conn,{t:"prof",...m})},
     aloud=text=>{if(byTap||room!==table||!ai?.live)return;const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2),name:ai.name,q:q.text,text,ai:true};addAnswer(a);all({t:"a",...a})},
-    more=()=>{tell({note:byTap?"There isn't enough new to add yet.":""});aloud(`${name}, talk a bit more and ask me again.`)};
+    more=()=>{tell({note:byTap?"So-Psy needs to hear a bit more from you first. Keep talking, then tap again.":""});aloud(`${name}, talk a bit more and ask me again.`)};
   if((mineToo?me:links.get(s)?.name)!==name||making.has(s))return;
   // two people on the call with one name: their lines can't be told apart, so nobody gets the other's
   if([me,...[...links.values()].filter(l=>l.conn.open).map(l=>l.name)].filter(n=>n===name).length>1)return tell({note:"Two people here go by the same name, so So-Psy can't tell whose words are whose."});
@@ -614,9 +614,9 @@ async function makeProfile(s,name,byTap=false){
   if(old&&!own.length&&!theirsBefore.length)return more();
   // earlier talks go in once; after that an update needs only what's new
   const before=old?null:seen,at=before?own.findIndex(a=>a.id===before.id):-1,since=at<0?own:own.slice(at+1),made=seen?.made||0;
-  if(before&&!since.length){tell({d:before.d,n:own.length,past:!!before.past});return aloud(`${name}, your profile is on your screen. Only you can see it.`)}
+  if(before&&!since.length){tell({d:before.d,n:own.length,past:!!before.past});return aloud(`${name}, your profile is ready. Tap My profile at the bottom of your screen. Only you can see it.`)}
   if(turns>=TURNS||made>=PROFILES)return tell({note:"That's the most updates So-Psy can make in this talk."});
-  turns++;making.add(s);tell({note:byTap?"Updating your profile with what you've said since.":"So-Psy is putting your profile together. Keep talking."});
+  turns++;making.add(s);tell({note:byTap&&(seen||old?.p)?"Updating your profile with what you've said since.":"So-Psy is putting your profile together. Keep talking."});
   try{const res=await fetch(window.CLAUDE_URL||"https://api.anthropic.com/v1/messages",{method:"POST",signal:AbortSignal.timeout?.(90000),headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
       body:JSON.stringify({model:"claude-haiku-5-5",max_tokens:4000,output_config:{effort:"low"},system:PROFILE,messages:[{role:"user",content:`${old?.p||at>=0?`Their last profile:\n${JSON.stringify(old?.p||before.p)}\n\n`:""}${old?.rows.length?`What they said in earlier talks:\n${asText(old.rows)}\n\n`:""}${old?.p||at>=0?"What they've said since":"What they said"}:\n${asText(around(answers,new Set(since.map(a=>a.id))))||"(nothing new)"}\n\nWrite the profile of: ${name}`}]})});
     if(!res.ok)throw 0;const j=await res.json(),raw=(j.content||[]).filter(c=>c.type==="text").map(c=>c.text).join(""),o=JSON.parse(raw.slice(raw.indexOf("{"),raw.lastIndexOf("}")+1));
@@ -629,8 +629,8 @@ async function makeProfile(s,name,byTap=false){
     if(!p.together||!p.did.length)return more();
     let b="";new TextEncoder().encode(JSON.stringify(p)).forEach(c=>b+=String.fromCharCode(c));
     const d=btoa(b).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""),{v,at:when,name:who,talks:many,...keep}=p,used=!!(old||before?.past);lastProfile.set(name,{id:own.at(-1)?.id,p:keep,d,made:made+1,past:used,talks});
-    tell({d,n:own.length,past:used});aloud(`${name}, your profile is on your screen. Only you can see it.`)
-  }catch{tell({note:byTap?"So-Psy couldn't update it just now. Tap again in a minute.":"So-Psy couldn't make your profile just now. Ask again in a minute."})}finally{making.delete(s)}}
+    tell({d,n:own.length,past:used});aloud(`${name}, your profile is ready. Tap My profile at the bottom of your screen. Only you can see it.`)
+  }catch{tell({note:byTap?"So-Psy couldn't do that just now. Tap again in a minute.":"So-Psy couldn't make your profile just now. Ask again in a minute."})}finally{making.delete(s)}}
 const PROFKEY="profile:"+code,PROFD=/^[A-Za-z0-9_-]{40,30000}$/;
 // prof.n is how many of this person's lines are in the profile, prof.seen is whether they've opened it
 let prof={d:"",n:0,seen:false};
@@ -642,15 +642,17 @@ function showProfile(m){
     if(hist&&(m.past===true||!myPast())){keepHist(true);hist.done=prof.n;try{localStorage.setItem("myprofile",JSON.stringify({d:prof.d}));localStorage.setItem(HIST,JSON.stringify(hist));
       histories().forEach(({k,h})=>{if(k!==HIST){h.done=histOwn(h).length;localStorage.setItem(k,JSON.stringify(h))}})}catch{}}}
   drawProfile(clean(m.note,400))}
-function drawProfile(note=""){const box=$("prof"),p=document.createElement("p");p.className="note";p.textContent=note||(prof.d?"Only you have this link.":"");
-  if(prof.d){const a=document.createElement("a");a.textContent=prof.seen?"View updated profile":"Open your profile";a.target="so-psy-profile";a.href="profile.html#"+prof.d;
-    // One tap: the page opens right away with the last version, and adds what's been said since as soon as it's ready
-    a.onclick=()=>{const more=ownLines(me).length>prof.n&&ai?.live;a.href="profile.html#"+prof.d+(more?"~"+code:"");
-      if(more)ai.from==null?makeProfile(seat,me,true):(sendPast(),say(links.get(ai.from)?.conn,{t:"profgo"}));
-      prof.seen=true;try{localStorage.setItem("profinfo:"+code,JSON.stringify({n:prof.n,seen:true}))}catch{}setTimeout(()=>{a.textContent="View updated profile"},300)};
-    box.replaceChildren(a,p)}
-  else box.replaceChildren(p);
-  box.hidden=!prof.d&&!note}
+// "My profile", at the bottom, always there when So-Psy can be. With no profile yet, a tap asks for one
+function drawProfile(note=""){const box=$("prof"),p=document.createElement("p"),d=prof.d||stored("myprofile")?.d||"",ready=PROFD.test(d),b=document.createElement(ready?"a":"button");
+  p.className="note";p.textContent=note||(ready?prof.d&&!prof.seen?"Your profile is ready. Tap to open it. Only you can see it.":"Only you have this link.":"");p.hidden=!p.textContent;b.textContent="My profile";
+  const ask=()=>ai.from==null?makeProfile(seat,me,true):(sendPast(),say(links.get(ai.from)?.conn,{t:"profgo"}));
+  if(ready){b.target="so-psy-profile";b.href="profile.html#"+d;
+    // One tap: the page opens right away with the last version, and adds what's been said since as soon as it's ready.
+    // Someone who didn't append this talk sees the profile they already have, with nothing from this talk added
+    b.onclick=()=>{const more=prof.d&&ownLines(me).length>prof.n&&ai?.live;b.href="profile.html#"+d+(more?"~"+code:"");if(more)ask();
+      if(prof.d){prof.seen=true;try{localStorage.setItem("profinfo:"+code,JSON.stringify({n:prof.n,seen:true}))}catch{}}}}
+  else{b.type="button";b.onclick=()=>{if(!ai?.live)return drawProfile("So-Psy isn't in this talk right now, so it can't make your profile.");drawProfile("Asking So-Psy for your profile…");ask()}}
+  box.replaceChildren(b,p);box.hidden=!LIVE&&!ready}
 // Coming back to the same talk on the same phone, the button is still there
 function oldProfile(){try{const d=localStorage.getItem(PROFKEY)||"",o=JSON.parse(localStorage.getItem("profinfo:"+code)||"{}");if(PROFD.test(d))prof={d,n:Number.isSafeInteger(o.n)?o.n:0,seen:o.seen===true}}catch{}drawProfile()}
 function keepKey(){if(!LIVE||!host)return;const k=$("key").value.trim();if(k&&!key){key=k;try{localStorage.setItem("claude-key",k)}catch{}}drawKey()}

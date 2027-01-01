@@ -35,14 +35,14 @@ button{font:inherit;font-size:17px;font-weight:650;min-height:52px;border-radius
 const $=i=>document.getElementById(i),str=(v,n=600)=>typeof v==="string"?v.trim().slice(0,n):"",arr=v=>Array.isArray(v)?v.slice(0,12):[];
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;e.textContent=x;return e};
 addEventListener("hashchange",()=>location.reload());
-// Opened from "View updated profile": show the last version now, and swap to the new one when the talk page on this phone has it
+// Opened from "My profile": show the last version now, and swap to the new one when the talk page on this phone has it
 let [data,code]=location.hash.slice(1).split("~");
 if(/^[a-z0-9]{12}$/.test(code||"")){history.replaceState(null,"","#"+data);const K="profile:"+code,fresh=t=>{$("fresh").textContent=t;$("fresh").hidden=!t};
   fresh("Adding what you've said since…");
   const look=()=>{let d="";try{d=localStorage.getItem(K)||""}catch{}if(d&&d!==data&&/^[A-Za-z0-9_-]{40,30000}$/.test(d)){clearInterval(t);history.replaceState(null,"","#"+d);location.reload()}},t=setInterval(look,1000);
   addEventListener("storage",look);
   setTimeout(()=>fresh("Still adding what you've said. Go back to the talk for a moment if this doesn't change."),25000);
-  setTimeout(()=>{clearInterval(t);fresh("This is your last version. To try again, go back to the talk and tap View updated profile.")},95000)}
+  setTimeout(()=>{clearInterval(t);fresh("This is your last version. To try again, go back to the talk and tap My profile.")},95000)}
 let p=null;try{p=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(atob(data.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))))}catch{}
 if(!p||typeof p!=="object")$("out").append(el("p","","This link isn't complete, so there's no profile to show. Open the whole link again."));
 else{
