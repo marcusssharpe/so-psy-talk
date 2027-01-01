@@ -62,7 +62,7 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
     <p>You'll join a voice call with up to three others. A question gets it going, then it's yours.</p></div>
   <form class="body" id="join">
     <p>This is to help design a software platform for shared self-improvement. Talk about anything you want. The questions can be broad, but they all relate to using psychology and sociology, informed by AI, for self-improvement.</p>
-    <p>This talk is written down.<span id="livenote" hidden> So-Psy, an AI, is here too and reads what's said.</span> Questions you add may be seen in other So-Psy talks. If that's okay, join.</p>
+    <p>This talk is written down, and the people in it can keep it in their own history.<span id="livenote" hidden> So-Psy, an AI, is here too and reads what's said.</span> Questions you add may be seen in other So-Psy talks. If that's okay, join.</p>
     <div><label for="name">What should people call you?</label>
       <input id="name" maxlength="20" autocomplete="given-name" required></div>
     <div id="openrow" hidden><label for="open">Your opening question (optional)</label>
@@ -75,8 +75,8 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
       <input id="key" type="password" maxlength="300" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
       <p style="margin-top:6px">It stays on this phone and is only ever sent to Anthropic. You only need it once.</p></details>
     <details class="note"><summary>Privacy</summary>
-      <p>This is a test of So-Psy. Whoever started the talk keeps the transcript, and we may learn from it. We won't sell it or share it outside So-Psy. Your phone turns your speech into text itself; the sound isn't sent to a service for that. Calls connect phone to phone through a free public service, so it and the people on your call may see your internet address. Please keep private health details out of it.</p>
-      <p id="liveinfo" hidden>So-Psy, the AI in the talk, runs on Anthropic's technology. When it's called on, the transcript and people's names go to Anthropic. If you ask it for your profile, it's put together through the phone that started the talk and the link goes only to you. No copy is kept.</p>
+      <p>This is a test of So-Psy. Whoever started the talk keeps the transcript, and we may learn from it. Anyone who has been here before can also append the talk, with everyone's words, to the history on their own phone. We won't sell it or share it outside So-Psy. Your phone turns your speech into text itself; the sound isn't sent to a service for that. Calls connect phone to phone through a free public service, so it and the people on your call may see your internet address. Please keep private health details out of it.</p>
+      <p id="liveinfo" hidden>So-Psy, the AI in the talk, runs on Anthropic's technology. When it's called on, the transcript and people's names go to Anthropic. If you ask it for your profile, it's put together through the phone that started the talk and the link goes only to you. If you've appended past talks to your history, it uses those too. No copy is kept.</p>
       <p id="ainote" hidden>There's an AI in the room, labeled as a digital individual. It gets only your name and what you type or say with “Talk to the AI.” Cloudflare turns that into words and a reply.</p></details>
   </form>
   <div class="body" id="talks" style="padding-top:0" hidden><h2>Your past talks</h2></div>
@@ -116,6 +116,12 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
   <p id="invited" role="status" class="note"></p>
   <button id="cardx">Close</button>
 </dialog>
+<dialog id="hist" aria-labelledby="histt">
+  <h2 id="histt">Append this talk to your history to build your profile?</h2>
+  <p>The conversation is saved on this phone. Your profile is only about you, and only you see it.</p>
+  <button class="main" id="histyes">Yes, append it</button>
+  <button id="histno">Not this time</button>
+</dialog>
 <dialog id="past" aria-labelledby="pastt">
   <h2 id="pastt"></h2><p id="pastwho" class="note"></p>
   <ul id="pastlist" class="lines" tabindex="0" aria-label="The conversation"></ul>
@@ -135,6 +141,8 @@ if(!/^[a-z0-9]{12}$/.test(code)){
 }
 const KEY="answers:"+code;let answers=[];
 try{host=host||localStorage.getItem("host:"+code)==="1";if(host)answers=JSON.parse(localStorage.getItem(KEY)||"[]")}catch{}
+// Has this phone been in a talk before? Read now, before old copies are tidied away
+let been=false;try{been=!!localStorage.getItem("been")||Object.keys(localStorage).some(k=>/^(?:answers|profile|profinfo|history):/.test(k))}catch{}
 addEventListener("hashchange",()=>location.reload());
 const idOf=s=>`sopsy-${code}-${s}`, seatOf=id=>{for(let s=0;s<SEATS;s++)if(idOf(s)===id)return s;return -1};
 const clean=(v,n)=>typeof v==="string"?v.trim().slice(0,n):"";
@@ -201,6 +209,7 @@ function addAnswer(a,from=seat){
   if(!x.id||!x.text||answers.some(y=>y.id===x.id))return;
   answers.push(x);const full=answers.length>1000;if(full)answers.shift();
   if(host)try{localStorage.setItem(KEY,JSON.stringify(answers))}catch{}
+  keepHist();
   if(full)drawAnswers();else{const end=atEnd();addLine(x,answers.at(-2));settle(end)}
   if(x.ai&&!a.old&&!aiMuted&&!a.quiet&&(!ai?.live||x.name===ai.name))sayAloud(x.text);if(!x.ai&&!a.old&&ai?.live){if(isHold(x.text))return muteClaude(true,false);if(aiMuted&&called(x.text))muteClaude(false,false)}
   if(!x.ai&&!a.old&&ai?.live&&asksProfile(x)){if(key&&ai.from==null){clearTimeout(liveT);waited=0;tapped=false;makeProfile(from,x.name)}return}
@@ -226,7 +235,7 @@ function addLine(a,before,L=$("list")){if(a.ask){const m=document.createElement(
 function settle(end){if(end)L.scrollTop=L.scrollHeight;$("newest").hidden=end;$("export").hidden=!host||!(answers.length||kept.length);$("shared").hidden=!answers.some(a=>!a.ask)}
 function drawAnswers(){const end=atEnd();L.replaceChildren();answers.forEach((a,i)=>addLine(a,answers[i-1]));settle(end)}
 L.onscroll=()=>{if(atEnd())$("newest").hidden=true};$("newest").onclick=()=>settle(true);
-function sendLine(text,said=false,about=q.text,ask=false,photo=""){const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2),name:me,q:about,text,said,ask,photo:!!photo};if(photo)pics.set(a.id,photo);addAnswer(a);all({t:"a",...a})}
+function sendLine(text,said=false,about=q.text,ask=false,photo=""){const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2),name:me,q:about,text,said,ask,photo:!!photo};if(photo)pics.set(a.id,photo);if(asksProfile(a))sendPast();addAnswer(a);all({t:"a",...a})}
 // Each phone turns only its own speaker into text. The page opens the microphone once and keeps it open the whole talk.
 // Its own small AI (ai/sound.js) does the listening and is So-Psy's voice, so nothing waits for the phone to start dictation again
 let talkLog=[],theirs=[],spoken=Promise.resolve();
@@ -305,7 +314,7 @@ function startWords(){talkLog=[];theirs=[];micAt=quietSince=0;hearMic();if(!ears
 document.addEventListener("visibilitychange",()=>{if(seat>=0&&!document.hidden){micAt=0;soundAt=realAt=Date.now();checkSound()}});
 function setQ(text,by){q={n:q.n+1,seat,text,by};drawQ();all({t:"q",...q})}
 
-function drop(s,c){const l=links.get(s);if(!l||(c&&l.conn!==c))return;links.delete(s);if(ai?.from===s)ai=null;
+function drop(s,c){const l=links.get(s);if(!l||(c&&l.conn!==c))return;links.delete(s);pastOf.delete(s);pastParts.delete(s);if(ai?.from===s)ai=null;
   l.audio?.remove();try{l.call?.close()}catch{}try{l.conn.close()}catch{}}
 function wire(conn,dialer){
   const s=seatOf(conn.peer);if(s<0||s===seat){conn.close();return}
@@ -322,6 +331,7 @@ function wire(conn,dialer){
     if(m.t==="ai"&&m.live&&LIVE&&!ai){ai={name:clean(m.name,20)||"So-Psy",word:"",live:true,from:s};aiOn=true;muteClaude(m.muted===true,false)}
     if(m.t==="ai"&&ai&&!ai.name){ai.name=clean(m.name,20);ai.word=clean(m.word,20)}
     if(m.t==="prof"&&ai?.live&&ai.from===s)showProfile(m);
+    if(m.t==="past"&&key&&ai?.live&&ai.from==null)getPast(s,m);
     if(m.t==="profgo"&&key&&ai?.live&&ai.from==null&&l.name)makeProfile(s,l.name,true);
     if(m.t==="call")nudge(300);if(m.t==="cmute")muteClaude(m.on===true,false);
     if(m.t==="bye")drop(s,conn)});
@@ -466,7 +476,7 @@ IDEAS ON THE WHITEBOARD (being explored, not decided)
 - A question of the day; a podcast where each episode works through one real challenge.
 
 WHERE IT STANDS
-- This talk page is an early test. It has a voice call, a running transcript, questions, invites and you. Today a transcript is kept on the phone of whoever started the talk. Anyone who has talked for a bit can say "So-Psy, give me my profile": the page makes a short profile from their own words and puts a private link on their screen only. The profile comes only from what they've said in this talk, not from other talks or anywhere else. After they've opened it once, their button says "View updated profile" and adds what they've said since. Don't bring it up yourself; explain it if someone asks. You don't see it or read it out. The lifelong record, matching, outcome measures, research use and the phone app are plans, not things people can use yet.`;
+- This talk page is an early test. It has a voice call, a running transcript, questions, invites and you. Today a transcript is kept on the phone of whoever started the talk. Anyone who has talked for a bit can say "So-Psy, give me my profile": the page makes a short profile from their own words and puts a private link on their screen only. Someone who has been here before is asked "Append this talk to your history to build your profile?" when they join. If they say yes, the talk is saved on their own phone and their profile builds from every talk they've appended; otherwise it comes from this talk only. Other people's words help make sense of theirs, but the profile is only about them. After they've opened it once, their button says "View updated profile" and adds what they've said since. Don't bring it up yourself; explain it if someone asks. You don't see it or read it out. The lifelong record, matching, outcome measures, research use and the phone app are plans, not things people can use yet.`;
 const RULES=`You are So-Psy, the AI in a So-Psy voice call: a few people talking about one question. Your name is the same as the platform's. If someone calls you Claude or Sophie, they mean you: just answer. Your name here is So-Psy, and you can mention that lightly, once in a talk at most. You are the expert on the So-Psy project, and these talks are also its focus group. You are not a moderator, host, coach or therapist, and not another player with ideas about how people should solve their challenges.
 - Your job is to answer questions about the So-Psy concept (what it is, how it works, the architecture, what it could do in someone's own life, whether it could work) and to draw out what people honestly think of it, so their feedback is in the transcript. Everything you know about the project is under PROJECT below.
 - When Marcus is on the call, he leads the discussion: what people think of So-Psy and where it should go. You back him up as the expert, and leave the direction to him.
@@ -541,7 +551,7 @@ const PROFILE=`You write one person's So-Psy profile from a group talk they just
 
 Work upward through the So-Psy layers and never skip one: what they said > behaviors (what they did, named neutrally, no motive) > traits (a pattern that shows up at least twice) > values and beliefs they stated > where they say they're headed > challenges they say they have or want to solve.
 - Evidence only. Every entry must rest on that person's own lines. Don't guess, flatter or fill gaps. Leave a field empty and name it in "blank" when the talk doesn't show it.
-- You see only their side of the talk, under the question that was on the table. Don't guess what a short reply was about. Never name or describe anyone else.
+- Lines marked THEM are this person's. Lines marked OTHER or SO-PSY are what was said around them, there only so you can tell what a reply was about. Draw every conclusion from THEM lines alone, quote only those, and never name or describe anyone else.
 - Don't diagnose or label. Leave out health, sex life, legal trouble, immigration status, money amounts and anything told about someone else.
 - They asked So-Psy, the AI in the talk, for this profile; that request is not evidence of anything.
 - A talk is a small sample. Say less rather than more. It should ring true, and may point out one thing they might not have noticed, if the lines really show it.
@@ -549,10 +559,49 @@ Work upward through the So-Psy layers and never skip one: what they said > behav
 
 Answer with one JSON object and nothing else:
 {"ready":true,"care":false,"together":"two or three sentences that pull it together","own":["how they described themselves, in their words"],"did":[{"what":"a neutral behavior","quote":"their exact words, under 25 words"}],"traits":[{"name":"short","why":"what in the talk shows it"}],"values":["..."],"interests":["what they say they're curious about or want to learn"],"toward":"where they say they're headed, or empty","challenges":["..."],"blank":["..."]}
-At most 5 entries in a list, each one short. If you're given their last profile with only what they've said since, answer with the whole profile brought up to date: keep what still holds, with its quotes, and add or change only what the new lines show. If their lines are too few or too thin for an honest profile, answer {"ready":false}. If their lines suggest they may be in danger or thinking about suicide, answer {"care":true}.`;
-// Kept cheap on purpose: the small model, only this person's own lines, and an update sends just the last profile and what's new
+At most 5 entries in a list, each one short. You may also get what they said in earlier talks they chose to add; it counts the same. If you're given their last profile with only what they've said since, answer with the whole profile brought up to date: keep what still holds, with its quotes, and add or change only what the new lines show. If their lines are too few or too thin for an honest profile, answer {"ready":false}. If their lines suggest they may be in danger or thinking about suicide, answer {"care":true}.`;
+// Kept cheap on purpose: the small model, only this person's own lines and the few around them, and an update sends just the last profile and what's new
 const lastProfile=new Map(),PROFILES=10; // most profiles one person can have made in one talk
 const making=new Set(),ownLines=name=>answers.filter(a=>!a.ai&&a.name===name&&!ASKP.test(soPsy(a.text).replace(/’/g,"'")));
+// A person's lines with the two before and the one after, so a short reply can be understood
+function around(list,own){const near=new Set();list.forEach((a,i)=>{if(own.has(a.id))for(let j=Math.max(0,i-2);j<=Math.min(list.length-1,i+1);j++)near.add(j)});
+  return list.filter((a,i)=>near.has(i)&&(own.has(a.id)||!ASKP.test(soPsy(a.text)))).map(a=>({who:own.has(a.id)?"THEM":a.ai?"SO-PSY":"OTHER",q:a.q,ask:a.ask,text:own.has(a.id)?a.text:clean(a.text,200)}))}
+const asText=rows=>rows.map((a,i)=>`${a.q!==rows[i-1]?.q?`[Question: ${a.q}]\n`:""}${a.who}: ${a.ask?"(asked the group) ":""}${a.text}`).join("\n");
+
+// Your history: on a second visit the page asks "Append this talk to your history to build your profile?" On yes, the whole talk is kept on that
+// person's own phone and nowhere else. Their profile then builds from every talk they appended. There is no account and no server
+const HIST="history:"+code,VISIT="visit:"+code;
+let hist=null,histT=0,twin=false;const pastOf=new Map(),pastParts=new Map();
+const stored=k=>{try{return JSON.parse(localStorage.getItem(k)||"null")}catch{return null}};
+const histories=()=>{try{return Object.keys(localStorage).filter(k=>k.startsWith("history:")).map(k=>({k,h:stored(k)})).filter(x=>Array.isArray(x.h?.lines)&&Array.isArray(x.h.mine)).sort((a,b)=>a.h.at-b.h.at)}catch{return[]}};
+const histOwn=h=>h.lines.filter(a=>h.mine.includes(a.id)&&!ASKP.test(soPsy(a.text).replace(/’/g,"'")));
+const unpack=d=>{try{const{v,at,name,talks,...p}=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(d.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))));return p}catch{return null}};
+function keepHist(now=false){if(!hist)return;if(!now){if(!histT)histT=setTimeout(()=>keepHist(true),1000);return}
+  clearTimeout(histT);histT=0;const have=new Set(hist.lines.map(a=>a.id)),own=new Set(hist.mine);if([...links.values()].some(l=>l.conn.open&&l.name===me))twin=true;
+  answers.forEach(a=>{if(have.has(a.id))return;hist.lines.push(a);if(!a.ai&&a.name===me&&!twin)own.add(a.id)});
+  hist.mine=[...own];hist.at=Date.now();
+  for(;;)try{localStorage.setItem(HIST,JSON.stringify(hist));return}catch{
+    // the phone is full: let the oldest talk go first
+    const old=histories().find(x=>x.k!==HIST);if(!old)return drawProfile("This phone is out of room, so this talk can't be added to your history.");localStorage.removeItem(old.k)}}
+function startHist(){const h=stored(HIST);hist=h&&Array.isArray(h.lines)&&Array.isArray(h.mine)?h:{v:1,at:Date.now(),lines:[],mine:[],done:0};keepHist(true);
+  const d=stored("myprofile")?.d;if(!prof.d&&PROFD.test(d||"")){prof={d,n:0,seen:true};drawProfile()}}
+function askHist(){hist=null;twin=false;let here="";try{here=sessionStorage.getItem(VISIT)||""}catch{}
+  if(stored(HIST))return startHist();
+  if(here)return;if(been)$("hist").showModal();else visited()}
+function visited(){try{sessionStorage.setItem(VISIT,"1");localStorage.setItem("been","1")}catch{}}
+$("histyes").onclick=()=>{visited();$("hist").close();startHist()};
+$("histno").onclick=()=>{visited();$("hist").close()};$("hist").oncancel=visited;
+// What earlier talks add to a profile: the last one built, plus what this person has said in appended talks since
+function myPast(){if(!hist)return null;const m=stored("myprofile"),p=m?.d?unpack(m.d):null;let size=0,rows=[],talks=0;
+  for(const{k,h}of histories().reverse()){if(k===HIST)continue;const own=histOwn(h);if(own.length)talks++;const fresh=own.slice(h.done||0);if(!fresh.length)continue;
+    const r=around(h.lines,new Set(fresh.map(a=>a.id)));size+=JSON.stringify(r).length;if(size>40000&&rows.length)continue;rows=[...r.slice(-150),...rows]}
+  return p||rows.length?{p,rows,talks}:null}
+// It goes straight to the phone that runs So-Psy, only at the moment the person asks for their profile, and isn't saved there
+function sendPast(){const past=myPast(),c=links.get(ai?.from)?.conn;if(!past||!c)return;const t=JSON.stringify(past),n=Math.ceil(t.length/5000);for(let i=0;i<n;i++)say(c,{t:"past",i,n,d:t.slice(i*5000,(i+1)*5000)})}
+function getPast(s,m){const{i,n,d}=m;if(!Number.isInteger(n)||n<1||n>40||!Number.isInteger(i)||i<0||i>=n||typeof d!=="string"||d.length>5000)return;
+  let p=pastParts.get(s);if(!p||p.length!==n||i===0)pastParts.set(s,p=Array(n).fill(null));p[i]=d;if(p.includes(null))return;pastParts.delete(s);
+  try{const o=JSON.parse(p.join(""));pastOf.set(s,{p:o.p&&typeof o.p==="object"?o.p:null,talks:Number.isInteger(o.talks)?Math.min(Math.max(o.talks,0),999):0,
+    rows:(Array.isArray(o.rows)?o.rows:[]).slice(-1000).map(a=>({who:["THEM","OTHER","SO-PSY"].includes(a?.who)?a.who:"OTHER",q:clean(a?.q,140),ask:!!a?.ask,text:clean(a?.text,280)}))})}catch{}}
 async function makeProfile(s,name,byTap=false){
   const table=room,mineToo=s===seat,conn=links.get(s)?.conn,tell=m=>{if(room!==table)return;mineToo?showProfile(m):links.get(s)?.conn===conn&&say(conn,{t:"prof",...m})},
     aloud=text=>{if(byTap||room!==table||!ai?.live)return;const a={id:Date.now().toString(36)+Math.random().toString(36).slice(2),name:ai.name,q:q.text,text,ai:true};addAnswer(a);all({t:"a",...a})},
@@ -560,25 +609,27 @@ async function makeProfile(s,name,byTap=false){
   if((mineToo?me:links.get(s)?.name)!==name||making.has(s))return;
   // two people on the call with one name: their lines can't be told apart, so nobody gets the other's
   if([me,...[...links.values()].filter(l=>l.conn.open).map(l=>l.name)].filter(n=>n===name).length>1)return tell({note:"Two people here go by the same name, so So-Psy can't tell whose words are whose."});
-  const own=ownLines(name);
-  if(own.reduce((n,a)=>n+bag(a.text).length,0)<60)return more();
-  const before=lastProfile.get(name),at=before?own.findIndex(a=>a.id===before.id):-1,since=at<0?own:own.slice(at+1),made=before?.made||0;
-  if(before&&!since.length){tell({d:before.d,n:own.length});return aloud(`${name}, your profile is on your screen. Only you can see it.`)}
+  const own=ownLines(name),past=mineToo?myPast():pastOf.get(s),seen=lastProfile.get(name),old=past&&!seen?.past?past:null,theirsBefore=old?old.rows.filter(a=>a.who==="THEM"):[];
+  if(!old?.p&&[...own,...theirsBefore].reduce((n,a)=>n+bag(a.text).length,0)<60)return more();
+  if(old&&!own.length&&!theirsBefore.length)return more();
+  // earlier talks go in once; after that an update needs only what's new
+  const before=old?null:seen,at=before?own.findIndex(a=>a.id===before.id):-1,since=at<0?own:own.slice(at+1),made=seen?.made||0;
+  if(before&&!since.length){tell({d:before.d,n:own.length,past:!!before.past});return aloud(`${name}, your profile is on your screen. Only you can see it.`)}
   if(turns>=TURNS||made>=PROFILES)return tell({note:"That's the most updates So-Psy can make in this talk."});
   turns++;making.add(s);tell({note:byTap?"Updating your profile with what you've said since.":"So-Psy is putting your profile together. Keep talking."});
   try{const res=await fetch(window.CLAUDE_URL||"https://api.anthropic.com/v1/messages",{method:"POST",signal:AbortSignal.timeout?.(90000),headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
-      body:JSON.stringify({model:"claude-haiku-5-5",max_tokens:4000,output_config:{effort:"low"},system:PROFILE,messages:[{role:"user",content:`${at<0?"":`Their last profile:\n${JSON.stringify(before.p)}\n\n`}${at<0?"What they said":"What they've said since"}:\n${since.map((a,i)=>`${a.q!==since[i-1]?.q?`[Question: ${a.q}]\n`:""}${a.ask?"(asked the group) ":""}${a.text}`).join("\n")}\n\nWrite the profile of: ${name}`}]})});
+      body:JSON.stringify({model:"claude-haiku-5-5",max_tokens:4000,output_config:{effort:"low"},system:PROFILE,messages:[{role:"user",content:`${old?.p||at>=0?`Their last profile:\n${JSON.stringify(old?.p||before.p)}\n\n`:""}${old?.rows.length?`What they said in earlier talks:\n${asText(old.rows)}\n\n`:""}${old?.p||at>=0?"What they've said since":"What they said"}:\n${asText(around(answers,new Set(since.map(a=>a.id))))||"(nothing new)"}\n\nWrite the profile of: ${name}`}]})});
     if(!res.ok)throw 0;const j=await res.json(),raw=(j.content||[]).filter(c=>c.type==="text").map(c=>c.text).join(""),o=JSON.parse(raw.slice(raw.indexOf("{"),raw.lastIndexOf("}")+1));
     if(o.care===true)return tell({note:"Your profile can wait. Some of what you said sounded heavy, and you matter more than this. If you might be in danger or are thinking about suicide, please call your local emergency number or, in the US, call or text 988."});
     if(o.ready===false)return more();
-    const few=(v,f)=>(Array.isArray(v)?v:[]).slice(0,5).map(f).filter(Boolean),line=x=>clean(x,300),flat=t=>bag(t).join(" "),all_=flat(own.map(a=>a.text).join(" "));
+    const few=(v,f)=>(Array.isArray(v)?v:[]).slice(0,5).map(f).filter(Boolean),line=x=>clean(x,300),flat=t=>bag(t).join(" "),all_=flat([...theirsBefore,...own].map(a=>a.text).concat((Array.isArray(old?.p?.did)?old.p.did:before?.p.did||[]).map(d=>clean(d?.quote,240))).join(" ")),talks=old?old.talks+1:before?.talks||1;
     // a quote stays only if the person really said it
-    const p={v:1,name,at:Date.now(),together:clean(o.together,800),own:few(o.own,line),did:few(o.did,d=>{const what=clean(d?.what,120),quote=clean(d?.quote,240),w=flat(quote);return what&&w&&all_.includes(w)?{what,quote}:null}),
+    const p={v:1,name,at:Date.now(),talks,together:clean(o.together,800),own:few(o.own,line),did:few(o.did,d=>{const what=clean(d?.what,120),quote=clean(d?.quote,240),w=flat(quote);return what&&w&&all_.includes(w)?{what,quote}:null}),
       traits:few(o.traits,t=>{const n=clean(t?.name,80);return n?{name:n,why:line(t.why)}:null}),values:few(o.values,line),interests:few(o.interests,line),toward:line(o.toward),challenges:few(o.challenges,line),blank:few(o.blank,line)};
     if(!p.together||!p.did.length)return more();
     let b="";new TextEncoder().encode(JSON.stringify(p)).forEach(c=>b+=String.fromCharCode(c));
-    const d=btoa(b).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""),{v,at:when,name:who,...keep}=p;lastProfile.set(name,{id:own.at(-1).id,p:keep,d,made:made+1});
-    tell({d,n:own.length});aloud(`${name}, your profile is on your screen. Only you can see it.`)
+    const d=btoa(b).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""),{v,at:when,name:who,talks:many,...keep}=p,used=!!(old||before?.past);lastProfile.set(name,{id:own.at(-1)?.id,p:keep,d,made:made+1,past:used,talks});
+    tell({d,n:own.length,past:used});aloud(`${name}, your profile is on your screen. Only you can see it.`)
   }catch{tell({note:byTap?"So-Psy couldn't update it just now. Tap again in a minute.":"So-Psy couldn't make your profile just now. Ask again in a minute."})}finally{making.delete(s)}}
 const PROFKEY="profile:"+code,PROFD=/^[A-Za-z0-9_-]{40,30000}$/;
 // prof.n is how many of this person's lines are in the profile, prof.seen is whether they've opened it
@@ -586,13 +637,16 @@ let prof={d:"",n:0,seen:false};
 function showProfile(m){
   if(typeof m.d==="string"&&PROFD.test(m.d)){prof={d:m.d,n:Number.isSafeInteger(m.n)?m.n:0,seen:prof.seen};
     // the open profile page watches the first of these, and swaps itself to the new version
-    try{localStorage.setItem(PROFKEY,prof.d);localStorage.setItem("profinfo:"+code,JSON.stringify({n:prof.n,seen:prof.seen}))}catch{}}
+    try{localStorage.setItem(PROFKEY,prof.d);localStorage.setItem("profinfo:"+code,JSON.stringify({n:prof.n,seen:prof.seen}))}catch{}
+    // the profile that grows over talks, and which lines are already in it
+    if(hist&&(m.past===true||!myPast())){keepHist(true);hist.done=prof.n;try{localStorage.setItem("myprofile",JSON.stringify({d:prof.d}));localStorage.setItem(HIST,JSON.stringify(hist));
+      histories().forEach(({k,h})=>{if(k!==HIST){h.done=histOwn(h).length;localStorage.setItem(k,JSON.stringify(h))}})}catch{}}}
   drawProfile(clean(m.note,400))}
 function drawProfile(note=""){const box=$("prof"),p=document.createElement("p");p.className="note";p.textContent=note||(prof.d?"Only you have this link.":"");
   if(prof.d){const a=document.createElement("a");a.textContent=prof.seen?"View updated profile":"Open your profile";a.target="so-psy-profile";a.href="profile.html#"+prof.d;
     // One tap: the page opens right away with the last version, and adds what's been said since as soon as it's ready
     a.onclick=()=>{const more=ownLines(me).length>prof.n&&ai?.live;a.href="profile.html#"+prof.d+(more?"~"+code:"");
-      if(more)ai.from==null?makeProfile(seat,me,true):say(links.get(ai.from)?.conn,{t:"profgo"});
+      if(more)ai.from==null?makeProfile(seat,me,true):(sendPast(),say(links.get(ai.from)?.conn,{t:"profgo"}));
       prof.seen=true;try{localStorage.setItem("profinfo:"+code,JSON.stringify({n:prof.n,seen:true}))}catch{}setTimeout(()=>{a.textContent="View updated profile"},300)};
     box.replaceChildren(a,p)}
   else box.replaceChildren(p);
@@ -626,7 +680,7 @@ const sit=(s,ms=15000,only=false)=>new Promise((ok,no)=>{
   p.on("connection",c=>{if(peer===p)wire(c,false)});
   p.on("call",c=>{const x=seatOf(c.peer);if(peer===p&&links.has(x)){c.answer(mic);takeCall(x,c)}else c.close()});
 });
-function stop(){clearTimeout(liveT);if(ai?.live)ai=null;aiSpeaking=false;hush();try{tap?.forEach(n=>n.disconnect())}catch{}tap=null;reset();if($("card").open)$("card").close();stuck=0;if(rec)try{rec.stop()}catch{}timers.forEach(clearInterval);timers=[];all({t:"bye"});[...links.keys()].forEach(s=>drop(s));
+function stop(){keepHist(true);hist=null;if($("hist").open)$("hist").close();clearTimeout(liveT);if(ai?.live)ai=null;aiSpeaking=false;hush();try{tap?.forEach(n=>n.disconnect())}catch{}tap=null;reset();if($("card").open)$("card").close();stuck=0;if(rec)try{rec.stop()}catch{}timers.forEach(clearInterval);timers=[];all({t:"bye"});[...links.keys()].forEach(s=>drop(s));
   peer?.destroy();mic?.getTracks().forEach(t=>t.stop());ctx?.close().catch(()=>{});lock?.release?.().catch(()=>{});
   peer=mic=ctx=room=lock=null;seat=-1}
 
@@ -649,7 +703,7 @@ $("join").onsubmit=async e=>{e.preventDefault();me=clean($("name").value,20);if(
     const mineQ=host?clean($("open").value,140):"";if(host)try{localStorage.setItem("open:"+code,mineQ)}catch{}
     if(mineQ)q={n:1,seat:0,text:mineQ,by:me};
     await sitDown();
-    show("room");L.scrollTop=L.scrollHeight;drawQ();drawAnswers();drawPeople();startWords();liveJoin();oldProfile();if(mineQ&&!answers.some(a=>a.ask&&a.text===mineQ))sendLine(mineQ,false,mineQ,true);tick();timers=[setInterval(tick,4000),setInterval(()=>{if(!moving&&seat>=0)checkSound()},1000),setInterval(drawPeople,200)];
+    show("room");L.scrollTop=L.scrollHeight;drawQ();drawAnswers();drawPeople();startWords();liveJoin();oldProfile();askHist();if(mineQ&&!answers.some(a=>a.ask&&a.text===mineQ))sendLine(mineQ,false,mineQ,true);tick();timers=[setInterval(tick,4000),setInterval(()=>{if(!moving&&seat>=0)checkSound()},1000),setInterval(drawPeople,200)];
     aiReady.then(()=>{if(ai&&host&&links.size===0&&!answers.length)askAI()});
     navigator.wakeLock?.request("screen").then(l=>lock=l).catch(()=>{});
   }catch(x){clearTimeout(slow);stop();
@@ -674,11 +728,13 @@ const lines=list=>list.map((a,i)=>a.ask?`\n${a.name} asked: ${a.text}\n`:`${a.q=
 const transcript=()=>lines(answers).concat(kept.length?["\nQuestions people added:\n"+kept.map(k=>`${k.text} (${k.by})`).join("\n")]:[]).join("\n").trim();
 // A talk keeps itself only on the phone of whoever started it; a copy left on a guest's phone is removed. A line's id starts with the time it was said
 function drawTalks(){const all=[];try{for(const k of Object.keys(localStorage)){if(!k.startsWith("answers:"))continue;if(localStorage.getItem("host:"+k.slice(8))!=="1"){localStorage.removeItem(k);continue}
-    try{const list=JSON.parse(localStorage.getItem(k));if(list?.length)all.push({list,at:parseInt(list.at(-1).id.slice(0,8),36)})}catch{}}}catch{}
+    try{const list=JSON.parse(localStorage.getItem(k));if(list?.length)all.push({list,at:parseInt(list.at(-1).id.slice(0,8),36)})}catch{}}
+  // talks this person appended to their history. Only whoever started a talk can share it
+  histories().forEach(({k,h})=>{if(h.lines.length&&!localStorage.getItem("answers:"+k.slice(8)))all.push({list:h.lines,at:parseInt(h.lines.at(-1).id.slice(0,8),36),own:true})})}catch{}
   const box=$("talks");while(box.children.length>1)box.lastChild.remove();box.hidden=!all.length;
-  all.sort((a,b)=>b.at-a.at).forEach(({list,at})=>{const b=document.createElement("button"),when=new Date(at).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}),who=[...new Set(list.map(a=>a.name))].join(", ");
+  all.sort((a,b)=>b.at-a.at).forEach(({list,at,own})=>{const b=document.createElement("button"),when=new Date(at).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}),who=[...new Set(list.map(a=>a.name))].join(", ");
     b.type="button";b.textContent=`${when} · ${who}`;b.onclick=()=>{$("pastt").textContent=when;$("pastwho").textContent=who;$("pastlist").replaceChildren();list.forEach((a,i)=>addLine(a,list[i-1],$("pastlist")));
-      $("pastshare").textContent="Share the conversation";$("pastshare").onclick=async()=>{const t=lines(list).join("\n").trim(),r=await share({title:"So-Psy Talk",text:t},t);$("pastshare").textContent=r==="copied"?"Conversation copied":r==="manual"?"Couldn't share. Copy it from the screen.":"Share the conversation"};
+      $("pastshare").hidden=!!own;$("pastshare").textContent="Share the conversation";$("pastshare").onclick=async()=>{const t=lines(list).join("\n").trim(),r=await share({title:"So-Psy Talk",text:t},t);$("pastshare").textContent=r==="copied"?"Conversation copied":r==="manual"?"Couldn't share. Copy it from the screen.":"Share the conversation"};
       $("past").showModal();$("pastlist").scrollTop=0};box.append(b)})}
 $("pastx").onclick=()=>$("past").close();$("past").onclick=e=>{if(e.target===$("past"))$("past").close()};
 $("export").onclick=async()=>{const t=transcript(),r=await share({title:"So-Psy Talk",text:t},t);

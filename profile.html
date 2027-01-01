@@ -27,7 +27,7 @@ button{font:inherit;font-size:17px;font-weight:650;min-height:52px;border-radius
 <p id="fresh" role="status" hidden></p>
 <div id="out"></div>
 <footer id="foot" hidden>
-  <p>You're the authority on yourself. This is one reading, by an AI, of one talk. If something's off, it's off.</p>
+  <p>You're the authority on yourself. This is one reading, by an AI, of <span id="howmany">one talk</span>. If something's off, it's off.</p>
   <button id="keep">Keep this link</button><p id="kept" role="status" hidden></p>
   <p>Your profile is inside this link, and So-Psy has no copy. Keep the link to read it again. Anyone you give it to can read it too.</p>
 </footer></main>
@@ -47,19 +47,20 @@ let p=null;try{p=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Uint8Ar
 if(!p||typeof p!=="object")$("out").append(el("p","","This link isn't complete, so there's no profile to show. Open the whole link again."));
 else{
   const name=str(p.name,20);if(name){$("who").textContent=name+"'s profile";document.title=name+"'s So-Psy profile"}
-  const at=new Date(p.at);if(!isNaN(at))$("when").textContent="From a talk on "+at.toLocaleString([],{month:"long",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});
+  const many=Number.isInteger(p.talks)&&p.talks>1;if(many)$("howmany").textContent="your talks";
+  const at=new Date(p.at);if(!isNaN(at))$("when").textContent=(many?`Built from ${p.talks} talks. Last updated `:"From a talk on ")+at.toLocaleString([],{month:"long",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});
   const part=(title,term,...kids)=>{kids=kids.filter(Boolean);if(!kids.length)return;const s=document.createElement("section");s.append(el("h2","",title));if(term)s.append(el("p","term",term));s.append(...kids);$("out").append(s)};
   const list=(v,a,b,q)=>{const ul=document.createElement("ul");arr(v).forEach(x=>{const one=str(typeof x==="string"?x:x?.[a]),two=b?str(x?.[b]):"";if(!one)return;const li=document.createElement("li");if(two)li.append(el("strong","",one),q?`“${two}”`:two);else li.textContent=one;ul.append(li)});return ul.children.length?ul:null};
   const para=(v,c="")=>str(v)?el("p",c,str(v,1200)):null;
   part("Put together","",para(p.together,"big"));
   part("How you describe yourself","Your Personal Profile (PPP): who you are now",list(p.own));
-  part("What you did in the talk","Behaviors: only what happened, in your words",list(p.did,"what","quote",true));
+  part(many?"What you did in your talks":"What you did in the talk","Behaviors: only what happened, in your words",list(p.did,"what","quote",true));
   part("Patterns","Traits: what those behaviors add up to so far",list(p.traits,"name","why"));
   part("What matters to you","Values and beliefs you spoke up for",list(p.values));
   part("What you're curious about","Interests you named",list(p.interests));
   part("Where you're headed","Your Personal Virtual Profile (PVP): who you're aiming to be",para(p.toward));
   part("Your challenges","What you said you're working on or want to solve",list(p.challenges));
-  part("Still blank","There wasn't enough in this talk to say",list(p.blank));
+  part("Still blank",many?"There hasn't been enough in your talks to say":"There wasn't enough in this talk to say",list(p.blank));
   $("foot").hidden=false}
 $("keep").onclick=async()=>{const say=t=>{$("kept").textContent=t;$("kept").hidden=false};
   if(navigator.share)try{await navigator.share({title:"My So-Psy profile",url:location.href});return}catch(e){if(e.name==="AbortError")return}
