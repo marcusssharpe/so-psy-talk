@@ -51,7 +51,7 @@ label{font-weight:650;display:block;margin-bottom:6px}
 #people b{position:relative}#people .star b::after{content:'\2605';content:'\2605' / 'contributor';position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;background:var(--k);color:var(--y);font-size:19px;line-height:24px}
 .lines img,#picshow{display:block;max-width:100%;max-height:45vh;border-radius:10px;margin-top:6px}#picshow{max-height:120px}
 /* Only on the phone of the person who asked for their profile */
-#prof a{display:grid;place-items:center;min-height:52px;border-radius:14px;background:var(--y);color:var(--k);font-weight:650;text-decoration:none}#prof p{margin-top:6px}
+#prof a{display:grid;place-items:center;min-height:52px;border-radius:14px;background:var(--y);color:var(--k);font-weight:650;text-decoration:none}#prof p{margin-top:6px}#prof .keep{border:0;min-height:44px;padding:6px 0;font-size:15px;font-weight:400;color:#cfc9b2;text-decoration:underline;text-align:left}
 dialog{width:min(92vw,420px);border:2px solid var(--y);border-radius:22px;background:var(--k);color:var(--w);padding:22px}dialog::backdrop{background:#000b}
 dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
 </style></head><body><main>
@@ -75,8 +75,8 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
       <input id="key" type="password" maxlength="300" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
       <p style="margin-top:6px">It stays on this phone and is only ever sent to Anthropic. You only need it once.</p></details>
     <details class="note"><summary>Privacy</summary>
-      <p>This is a test of So-Psy. Whoever started the talk keeps the transcript, and we may learn from it. Anyone who has been here before can also append the talk, with everyone's words, to the history on their own phone. We won't sell it or share it outside So-Psy. Your phone turns your speech into text itself; the sound isn't sent to a service for that. Calls connect phone to phone through a free public service, so it and the people on your call may see your internet address. Please keep private health details out of it.</p>
-      <p id="liveinfo" hidden>So-Psy, the AI in the talk, runs on Anthropic's technology. When it's called on, the transcript and people's names go to Anthropic. If you ask it for your profile, it's put together through the phone that started the talk and the link goes only to you. If you've appended past talks to your history, it uses those too. No copy is kept.</p>
+      <p>This is a test of So-Psy. Whoever started the talk keeps the transcript, and we may learn from it. Anyone in it can also choose to keep their talks, with everyone's words, on their own phone. We won't sell it or share it outside So-Psy. Your phone turns your speech into text itself; the sound isn't sent to a service for that. Calls connect phone to phone through a free public service, so it and the people on your call may see your internet address. Please keep private health details out of it.</p>
+      <p id="liveinfo" hidden>So-Psy, the AI in the talk, runs on Anthropic's technology. When it's called on, the transcript and people's names go to Anthropic. If you ask it for your profile, it's put together through the phone that started the talk and the link goes only to you. If you keep your talks, it uses those too. No copy is kept.</p>
       <p id="ainote" hidden>There's an AI in the room, labeled as a digital individual. It gets only your name and what you type or say with “Talk to the AI.” Cloudflare turns that into words and a reply.</p></details>
   </form>
   <div class="body" id="talks" style="padding-top:0" hidden><h2>Your past talks</h2></div>
@@ -117,10 +117,10 @@ dialog>*+*{margin-top:14px}dialog h2{font-size:26px}
   <button id="cardx">Close</button>
 </dialog>
 <dialog id="hist" aria-labelledby="histt">
-  <h2 id="histt">Append this talk to your history to build your profile?</h2>
-  <p>The conversation is saved on this phone. Your profile is only about you, and only you see it.</p>
-  <button class="main" id="histyes">Yes, append it</button>
-  <button id="histno">Not this time</button>
+  <h2 id="histt">Keep your talks to build your profile?</h2>
+  <p>This talk and later ones are saved on this phone. Your profile is only about you, and only you see it. You can change this under My profile.</p>
+  <button class="main" id="histyes">Yes</button>
+  <button id="histno">No</button>
 </dialog>
 <dialog id="past" aria-labelledby="pastt">
   <h2 id="pastt"></h2><p id="pastwho" class="note"></p>
@@ -141,8 +141,6 @@ if(!/^[a-z0-9]{12}$/.test(code)){
 }
 const KEY="answers:"+code;let answers=[];
 try{host=host||localStorage.getItem("host:"+code)==="1";if(host)answers=JSON.parse(localStorage.getItem(KEY)||"[]")}catch{}
-// Has this phone been in a talk before? Read now, before old copies are tidied away
-let been=false;try{been=!!localStorage.getItem("been")||Object.keys(localStorage).some(k=>/^(?:answers|profile|profinfo|history):/.test(k))}catch{}
 addEventListener("hashchange",()=>location.reload());
 const idOf=s=>`sopsy-${code}-${s}`, seatOf=id=>{for(let s=0;s<SEATS;s++)if(idOf(s)===id)return s;return -1};
 const clean=(v,n)=>typeof v==="string"?v.trim().slice(0,n):"";
@@ -476,7 +474,7 @@ IDEAS ON THE WHITEBOARD (being explored, not decided)
 - A question of the day; a podcast where each episode works through one real challenge.
 
 WHERE IT STANDS
-- This talk page is an early test. It has a voice call, a running transcript, questions, invites and you. Today a transcript is kept on the phone of whoever started the talk. Anyone who has talked for a bit can tap "My profile" at the bottom of the page, or say "So-Psy, give me my profile": the page makes a short profile from their own words and puts a private link on their screen only. Someone who has been here before is asked "Append this talk to your history to build your profile?" when they join. If they say yes, the talk is saved on their own phone and their profile builds from every talk they've appended; otherwise it comes from this talk only. Other people's words help make sense of theirs, but the profile is only about them. After that, "My profile" opens it and adds what they've said since. If someone asks for their profile and nothing shows up, point them to that button. Don't bring it up yourself; explain it if someone asks. You don't see it or read it out. The lifelong record, matching, outcome measures, research use and the phone app are plans, not things people can use yet.`;
+- This talk page is an early test. It has a voice call, a running transcript, questions, invites and you. Today a transcript is kept on the phone of whoever started the talk. Anyone who has talked for a bit can tap "My profile" at the bottom of the page, or say "So-Psy, give me my profile": the page makes a short profile from their own words and puts a private link on their screen only. The first time someone joins, they're asked "Keep your talks to build your profile?" If they say yes, this talk and later ones are saved on their own phone and their profile builds from all of them; otherwise it comes from this talk only. They can change that under "My profile". Other people's words help make sense of theirs, but the profile is only about them. After that, "My profile" opens it and adds what they've said since. If someone asks for their profile and nothing shows up, point them to that button. Don't bring it up yourself; explain it if someone asks. You don't see it or read it out. The lifelong record, matching, outcome measures, research use and the phone app are plans, not things people can use yet.`;
 const RULES=`You are So-Psy, the AI in a So-Psy voice call: a few people talking about one question. Your name is the same as the platform's. If someone calls you Claude or Sophie, they mean you: just answer. Your name here is So-Psy, and you can mention that lightly, once in a talk at most. You are the expert on the So-Psy project, and these talks are also its focus group. You are not a moderator, host, coach or therapist, and not another player with ideas about how people should solve their challenges.
 - Your job is to answer questions about the So-Psy concept (what it is, how it works, the architecture, what it could do in someone's own life, whether it could work) and to draw out what people honestly think of it, so their feedback is in the transcript. Everything you know about the project is under PROJECT below.
 - When Marcus is on the call, he leads the discussion: what people think of So-Psy and where it should go. You back him up as the expert, and leave the direction to him.
@@ -576,9 +574,9 @@ function around(list,own){const near=new Set();list.forEach((a,i)=>{if(own.has(a
   return list.filter((a,i)=>near.has(i)&&(own.has(a.id)||!ASKP.test(soPsy(a.text)))).map(a=>({who:own.has(a.id)?"THEM":a.ai?"SO-PSY":"OTHER",q:a.q,ask:a.ask,text:own.has(a.id)?a.text:clean(a.text,200)}))}
 const asText=rows=>rows.map((a,i)=>`${a.q!==rows[i-1]?.q?`[Question: ${a.q}]\n`:""}${a.who}: ${a.ask?"(asked the group) ":""}${a.text}`).join("\n");
 
-// Your history: on a second visit the page asks "Append this talk to your history to build your profile?" On yes, the whole talk is kept on that
-// person's own phone and nowhere else. Their profile then builds from every talk they appended. There is no account and no server
-const HIST="history:"+code,VISIT="visit:"+code;
+// Your history: the first time, the page asks "Keep your talks to build your profile?" and the answer sticks. On yes, each whole talk is kept on that
+// person's own phone and nowhere else, and their profile builds from all of them. There is no account and no server
+const HIST="history:"+code;let keep="";try{keep=localStorage.getItem("keep")||""}catch{}
 let hist=null,histT=0,twin=false;const pastOf=new Map(),pastParts=new Map();
 const stored=k=>{try{return JSON.parse(localStorage.getItem(k)||"null")}catch{return null}};
 const histories=()=>{try{return Object.keys(localStorage).filter(k=>k.startsWith("history:")).map(k=>({k,h:stored(k)})).filter(x=>Array.isArray(x.h?.lines)&&Array.isArray(x.h.mine)).sort((a,b)=>a.h.at-b.h.at)}catch{return[]}};
@@ -590,16 +588,16 @@ function keepHist(now=false){if(!hist)return;if(!now){if(!histT)histT=setTimeout
   hist.mine=[...own];hist.at=Date.now();
   for(;;)try{localStorage.setItem(HIST,JSON.stringify(hist));return}catch{
     // the phone is full: let the oldest talk go first
-    const old=histories().find(x=>x.k!==HIST);if(!old)return drawProfile("This phone is out of room, so this talk can't be added to your history.");localStorage.removeItem(old.k)}}
+    const old=histories().find(x=>x.k!==HIST);if(!old)return drawProfile("This phone is out of room, so this talk can't be kept.");localStorage.removeItem(old.k)}}
 function startHist(){const h=stored(HIST);hist=h&&Array.isArray(h.lines)&&Array.isArray(h.mine)?h:{v:1,at:Date.now(),lines:[],mine:[],done:0};keepHist(true);
   const d=stored("myprofile")?.d;if(!prof.d&&PROFD.test(d||"")){prof={d,n:0,seen:true};drawProfile()}}
-function askHist(){hist=null;twin=false;let here="";try{here=sessionStorage.getItem(VISIT)||""}catch{}
-  if(stored(HIST))return startHist();
-  if(here)return;if(been)$("hist").showModal();else visited()}
-function visited(){try{sessionStorage.setItem(VISIT,"1");localStorage.setItem("been","1")}catch{}}
-$("histyes").onclick=()=>{visited();$("hist").close();startHist()};
-$("histno").onclick=()=>{visited();$("hist").close()};$("hist").oncancel=visited;
-// What earlier talks add to a profile: the last one built, plus what this person has said in appended talks since
+function askHist(){hist=null;twin=false;if(keep==="yes")startHist();else if(!keep)$("hist").showModal()}
+function setKeep(v){keep=v;try{localStorage.setItem("keep",v)}catch{}if($("hist").open)$("hist").close();
+  // stopping also lets go of the talk going on now; talks kept before stay
+  if(v==="yes")startHist();else{clearTimeout(histT);histT=0;hist=null;try{localStorage.removeItem(HIST)}catch{}}
+  drawProfile()}
+$("histyes").onclick=()=>setKeep("yes");$("histno").onclick=()=>setKeep("no");
+// What earlier talks add to a profile: the last one built, plus what this person has said in kept talks since
 function myPast(){if(!hist)return null;const m=stored("myprofile"),p=m?.d?unpack(m.d):null;let size=0,rows=[],talks=0;
   for(const{k,h}of histories().reverse()){if(k===HIST)continue;const own=histOwn(h);if(own.length)talks++;const fresh=own.slice(h.done||0);if(!fresh.length)continue;
     const r=around(h.lines,new Set(fresh.map(a=>a.id)));size+=JSON.stringify(r).length;if(size>40000&&rows.length)continue;rows=[...r.slice(-150),...rows]}
@@ -656,11 +654,12 @@ function drawProfile(note=""){const box=$("prof"),p=document.createElement("p"),
   const ask=()=>ai.from==null?makeProfile(seat,me,true):(sendPast(),say(links.get(ai.from)?.conn,{t:"profgo"}));
   if(ready){b.target="so-psy-profile";b.href="profile.html#"+d;
     // One tap: the page opens right away with the last version, and adds what's been said since as soon as it's ready.
-    // Someone who didn't append this talk sees the profile they already have, with nothing from this talk added
+    // Someone who isn't keeping their talks sees the profile they already have, with nothing from this talk added
     b.onclick=()=>{const more=prof.d&&ownLines(me).length>prof.n&&ai?.live;b.href="profile.html#"+d+(more?"~"+code:"");if(more)ask();
       if(prof.d){prof.seen=true;try{localStorage.setItem("profinfo:"+code,JSON.stringify({n:prof.n,seen:true}))}catch{}}}}
   else{b.type="button";b.onclick=()=>{if(!ai?.live)return drawProfile("So-Psy isn't in this talk right now, so it can't make your profile.");drawProfile("Asking So-Psy for your profile…");ask()}}
-  box.replaceChildren(b,p);box.hidden=!LIVE&&!ready}
+  const k=document.createElement("button");k.type="button";k.className="keep";k.textContent=keep==="yes"?"Your talks are kept on this phone. Stop keeping them":"Your talks aren't being kept. Start keeping them";k.onclick=()=>setKeep(keep==="yes"?"no":"yes");
+  b.hidden=!LIVE&&!ready;k.hidden=!keep;box.replaceChildren(b,p,k);box.hidden=b.hidden&&k.hidden}
 // Coming back to the same talk on the same phone, the button is still there
 function oldProfile(){try{const d=localStorage.getItem(PROFKEY)||"",o=JSON.parse(localStorage.getItem("profinfo:"+code)||"{}");if(PROFD.test(d))prof={d,n:Number.isSafeInteger(o.n)?o.n:0,seen:o.seen===true}}catch{}drawProfile()}
 function keepKey(){if(!LIVE||!host)return;const k=$("key").value.trim();if(k&&!key){key=k;try{localStorage.setItem("claude-key",k)}catch{}}drawKey()}
@@ -739,7 +738,7 @@ const transcript=()=>lines(answers).concat(kept.length?["\nQuestions people adde
 // A talk keeps itself only on the phone of whoever started it; a copy left on a guest's phone is removed. A line's id starts with the time it was said
 function drawTalks(){const all=[];try{for(const k of Object.keys(localStorage)){if(!k.startsWith("answers:"))continue;if(localStorage.getItem("host:"+k.slice(8))!=="1"){localStorage.removeItem(k);continue}
     try{const list=JSON.parse(localStorage.getItem(k));if(list?.length)all.push({list,at:parseInt(list.at(-1).id.slice(0,8),36)})}catch{}}
-  // talks this person appended to their history. Only whoever started a talk can share it
+  // talks this person kept. Only whoever started a talk can share it
   histories().forEach(({k,h})=>{if(h.lines.length&&!localStorage.getItem("answers:"+k.slice(8)))all.push({list:h.lines,at:parseInt(h.lines.at(-1).id.slice(0,8),36),own:true})})}catch{}
   const box=$("talks");while(box.children.length>1)box.lastChild.remove();box.hidden=!all.length;
   all.sort((a,b)=>b.at-a.at).forEach(({list,at,own})=>{const b=document.createElement("button"),when=new Date(at).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}),who=[...new Set(list.map(a=>a.name))].join(", ");
