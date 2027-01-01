@@ -460,7 +460,7 @@ IDEAS ON THE WHITEBOARD (being explored, not decided)
 - A question of the day; a podcast where each episode works through one real challenge.
 
 WHERE IT STANDS
-- This talk page is an early test. It has a voice call, a running transcript, questions, invites and you. Today a transcript is kept on the phone of whoever started the talk. Anyone who has talked for a bit can say "So-Psy, give me my profile": the page makes a short profile from their own words and puts a private link on their screen only. The profile comes only from what they've said in this talk, not from other talks or anywhere else. After they've opened it once, their button says "View updated profile" and adds what they've said since. You don't see it or read it out. The lifelong record, matching, outcome measures, research use and the phone app are plans, not things people can use yet.`;
+- This talk page is an early test. It has a voice call, a running transcript, questions, invites and you. Today a transcript is kept on the phone of whoever started the talk. Anyone who has talked for a bit can say "So-Psy, give me my profile": the page makes a short profile from their own words and puts a private link on their screen only. The profile comes only from what they've said in this talk, not from other talks or anywhere else. After they've opened it once, their button says "View updated profile" and adds what they've said since. Don't bring it up yourself; explain it if someone asks. You don't see it or read it out. The lifelong record, matching, outcome measures, research use and the phone app are plans, not things people can use yet.`;
 const RULES=`You are So-Psy, the AI in a So-Psy voice call: a few people talking about one question. Your name is the same as the platform's. You are the expert on the So-Psy project, and these talks are also its focus group. You are not a moderator, host, coach or therapist, and not another player with ideas about how people should solve their challenges.
 - Your job is to answer questions about the So-Psy concept (what it is, how it works, the architecture, what it could do in someone's own life, whether it could work) and to draw out what people honestly think of it, so their feedback is in the transcript. Everything you know about the project is under PROJECT below.
 - When Marcus is on the call, he leads the discussion: what people think of So-Psy and where it should go. You back him up as the expert, and leave the direction to him.
@@ -529,7 +529,7 @@ const PROFILE=`You write one person's So-Psy profile from a group talk they just
 
 Work upward through the So-Psy layers and never skip one: what they said > behaviors (what they did, named neutrally, no motive) > traits (a pattern that shows up at least twice) > values and beliefs they stated > where they say they're headed > challenges they say they have or want to solve.
 - Evidence only. Every entry must rest on that person's own lines. Don't guess, flatter or fill gaps. Leave a field empty and name it in "blank" when the talk doesn't show it.
-- Other people's lines are only context. Never name, quote or describe anyone else.
+- You see only their side of the talk, under the question that was on the table. Don't guess what a short reply was about. Never name or describe anyone else.
 - Don't diagnose or label. Leave out health, sex life, legal trouble, immigration status, money amounts and anything told about someone else.
 - They asked So-Psy, the AI in the talk, for this profile; that request is not evidence of anything.
 - A talk is a small sample. Say less rather than more. It should ring true, and may point out one thing they might not have noticed, if the lines really show it.
@@ -537,7 +537,9 @@ Work upward through the So-Psy layers and never skip one: what they said > behav
 
 Answer with one JSON object and nothing else:
 {"ready":true,"care":false,"together":"two or three sentences that pull it together","own":["how they described themselves, in their words"],"did":[{"what":"a neutral behavior","quote":"their exact words, under 25 words"}],"traits":[{"name":"short","why":"what in the talk shows it"}],"values":["..."],"interests":["what they say they're curious about or want to learn"],"toward":"where they say they're headed, or empty","challenges":["..."],"blank":["..."]}
-At most 5 entries in a list. If their lines are too few or too thin for an honest profile, answer {"ready":false}. If their lines suggest they may be in danger or thinking about suicide, answer {"care":true}.`;
+At most 5 entries in a list, each one short. If you're given their last profile with only what they've said since, answer with the whole profile brought up to date: keep what still holds, with its quotes, and add or change only what the new lines show. If their lines are too few or too thin for an honest profile, answer {"ready":false}. If their lines suggest they may be in danger or thinking about suicide, answer {"care":true}.`;
+// Kept cheap on purpose: the small model, only this person's own lines, and an update sends just the last profile and what's new
+const lastProfile=new Map(),PROFILES=10; // most profiles one person can have made in one talk
 const making=new Set(),ownLines=name=>answers.filter(a=>!a.ai&&a.name===name&&!ASKP.test(soPsy(a.text).replace(/’/g,"'")));
 async function makeProfile(s,name,byTap=false){
   const table=room,mineToo=s===seat,conn=links.get(s)?.conn,tell=m=>{if(room!==table)return;mineToo?showProfile(m):links.get(s)?.conn===conn&&say(conn,{t:"prof",...m})},
@@ -548,10 +550,12 @@ async function makeProfile(s,name,byTap=false){
   if([me,...[...links.values()].filter(l=>l.conn.open).map(l=>l.name)].filter(n=>n===name).length>1)return tell({note:"Two people here go by the same name, so So-Psy can't tell whose words are whose."});
   const own=ownLines(name);
   if(own.reduce((n,a)=>n+bag(a.text).length,0)<60)return more();
-  if(turns>=TURNS)return tell({note:"So-Psy has reached its limit for this talk."});
+  const before=lastProfile.get(name),at=before?own.findIndex(a=>a.id===before.id):-1,since=at<0?own:own.slice(at+1),made=before?.made||0;
+  if(before&&!since.length){tell({d:before.d,n:own.length});return aloud(`${name}, your profile is on your screen. Only you can see it.`)}
+  if(turns>=TURNS||made>=PROFILES)return tell({note:"That's the most updates So-Psy can make in this talk."});
   turns++;making.add(s);tell({note:byTap?"Updating your profile with what you've said since.":"So-Psy is putting your profile together. Keep talking."});
   try{const res=await fetch(window.CLAUDE_URL||"https://api.anthropic.com/v1/messages",{method:"POST",signal:AbortSignal.timeout?.(90000),headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
-      body:JSON.stringify({model:"claude-sonnet-5-6",max_tokens:6000,output_config:{effort:"medium"},system:PROFILE,messages:[{role:"user",content:`The talk:\n${answers.map(a=>`${a.name}${a.ai?" (AI)":""}${a.ask?" asked the group":""}: ${a.text}`).join("\n")}\n\nWrite the profile of: ${name}`}]})});
+      body:JSON.stringify({model:"claude-haiku-5-5",max_tokens:4000,output_config:{effort:"low"},system:PROFILE,messages:[{role:"user",content:`${at<0?"":`Their last profile:\n${JSON.stringify(before.p)}\n\n`}${at<0?"What they said":"What they've said since"}:\n${since.map((a,i)=>`${a.q!==since[i-1]?.q?`[Question: ${a.q}]\n`:""}${a.ask?"(asked the group) ":""}${a.text}`).join("\n")}\n\nWrite the profile of: ${name}`}]})});
     if(!res.ok)throw 0;const j=await res.json(),raw=(j.content||[]).filter(c=>c.type==="text").map(c=>c.text).join(""),o=JSON.parse(raw.slice(raw.indexOf("{"),raw.lastIndexOf("}")+1));
     if(o.care===true)return tell({note:"Your profile can wait. Some of what you said sounded heavy, and you matter more than this. If you might be in danger or are thinking about suicide, please call your local emergency number or, in the US, call or text 988."});
     if(o.ready===false)return more();
@@ -561,7 +565,8 @@ async function makeProfile(s,name,byTap=false){
       traits:few(o.traits,t=>{const n=clean(t?.name,80);return n?{name:n,why:line(t.why)}:null}),values:few(o.values,line),interests:few(o.interests,line),toward:line(o.toward),challenges:few(o.challenges,line),blank:few(o.blank,line)};
     if(!p.together||!p.did.length)return more();
     let b="";new TextEncoder().encode(JSON.stringify(p)).forEach(c=>b+=String.fromCharCode(c));
-    tell({d:btoa(b).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""),n:own.length});aloud(`${name}, your profile is on your screen. Only you can see it.`)
+    const d=btoa(b).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""),{v,at:when,name:who,...keep}=p;lastProfile.set(name,{id:own.at(-1).id,p:keep,d,made:made+1});
+    tell({d,n:own.length});aloud(`${name}, your profile is on your screen. Only you can see it.`)
   }catch{tell({note:byTap?"So-Psy couldn't update it just now. Tap again in a minute.":"So-Psy couldn't make your profile just now. Ask again in a minute."})}finally{making.delete(s)}}
 const PROFKEY="profile:"+code,PROFD=/^[A-Za-z0-9_-]{40,30000}$/;
 // prof.n is how many of this person's lines are in the profile, prof.seen is whether they've opened it
