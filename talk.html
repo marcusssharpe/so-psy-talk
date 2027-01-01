@@ -189,13 +189,13 @@ function keepQ(){if(!q.by||DECK.includes(q.text))return;DECK.push(q.text);
 // The challenge stays at the top of every talk. While it is also the question on the table, it shows once
 function drawQ(){keepQ();$("goal").textContent=DECK[0];$("goal").hidden=q.text===DECK[0];$("qt").textContent=q.text;$("by").textContent=q.by?`Asked by ${q.by}`:"Anyone can go first."}
 // The AI has the same name as the app, so it listens for being spoken to ("Hey, So-Psy", "So-Psy, what do you think?"), not for every mention of So-Psy
-const CALL=/(?:^|[.?!] )(?:(?:hey|hi|hello|ok|okay|alright|all right|so|and|but|well|yeah|yes|no|um|uh|please)[,.!]* )*so-psy(?=[,.?!:]|$| (?:(?:can|could|would|will|do|did|are|should|may|have) (?:you|i|we|me)|what|how|why|who|tell|give|show|hold|wait|stop|please|help)\b)|\b(?:hey|hi|hello|thanks|thank you|ask),? so-psy\b|(?:,|\bthink|\byou) so-psy\W*$/i,
-  called=t=>CALL.test(soPsy(t));
+const CALL=/(?:^|[.?!] )(?:(?:hey|hi|hello|ok|okay|alright|all right|so|and|but|well|yeah|yes|no|um|uh|please)[,.!]* )*so-psy(?=[,.?!:]|$| (?:(?:can|could|would|will|do|did|are|should|may|have) (?:you|i|we|me)|what|how|why|who|tell|give|show|hold|wait|stop|please|help)\b)|\b(?:hey|hi|hello|thanks|thank you|ask),? so-psy\b|(?:,|\bthink|\byou) so-psy\W*$|^(?:can|could|would|will) you\b.* so-psy\?$/i,
+  called=t=>CALL.test(nick(t));
 // "Perfect", "okay, well", "great, got it": nothing to answer, so the AI isn't even asked, unless it just asked something
 const justOk=t=>!t.includes("?")&&!t.toLowerCase().replace(/’/g,"'").replace(/\b(?:that's|that is|it's|makes sense|got it|all right|alright|thank you|thanks|good points?|great points?|love it|uh huh|mm hmm|okay|ok|well|so|yeah|yep|yes|right|perfect|great|good|nice|cool|correct|exactly|agreed|sure|interesting|wow|very|really|a|and|oh)\b/g,"").match(/[\p{L}\p{N}]/u);
 // "Thanks, So-Psy", "hey So-Psy, hold on": its name, a polite stop, and nothing else in the line
 const STOP="thank you|thanks|hold on|hold up|hang on|wait|stop|pause|quiet|enough|one sec|one second|one moment|give us a (?:second|sec|minute|moment)|let us talk|we're good|i'm good|shh+",
-  isHold=t=>{t=soPsy(t).toLowerCase().replace(/’/g,"'");const named=t.includes("so-psy");t=t.replace(/so-psy/g," ");return !t.includes("?")&&named&&new RegExp(`\\b(?:${STOP})\\b`).test(t)&&justOk(t.replace(new RegExp(`\\b(?:${STOP}|hey|hi|just|for|now|please|be|talking|a|second|sec|minute|moment|there|so much|very much|sorry|appreciate it|that was)\\b`,"g"),""))};
+  isHold=t=>{t=nick(t).toLowerCase().replace(/’/g,"'");const named=t.includes("so-psy");t=t.replace(/so-psy/g," ");return !t.includes("?")&&named&&new RegExp(`\\b(?:${STOP})\\b`).test(t)&&justOk(t.replace(new RegExp(`\\b(?:${STOP}|hey|hi|just|for|now|please|be|talking|a|second|sec|minute|moment|there|so much|very much|sorry|appreciate it|that was)\\b`,"g"),""))};
 function addAnswer(a,from=seat){
   const x={id:clean(a.id,40),name:clean(a.name,20)||"Guest",q:clean(a.q,140),text:clean(a.text,a.ai?600:280),ai:!!a.ai,said:!!a.said,ask:!!a.ask,photo:!!a.photo};
   if(!x.id||!x.text||answers.some(y=>y.id===x.id))return;
@@ -247,9 +247,13 @@ const daniel=()=>!!manVoice()?.name.includes("Daniel");
 function readyVoice(n=0){if(daniel())return;if(IPHONE&&n<5&&!SY?.getVoices().length)return void setTimeout(readyVoice,1000,n+1);job({load:["voice"]}).catch(()=>{})}
 getReady();
 // The phone hears "So-Psy" as words like it, so write the name the right way
-const soPsy=t=>t.replace(/^ace of (?:sight|side|sigh|psy)\b/i,"Hey So-Psy").replace(/\b(?:so|sook)[\s-]+(?:side(?!\s+(?:effects?|by|with|note|of)\b)|sigh|sci|cy)\b|\bso[\s,-]*(?:psy|psi)\b/gi,"So-Psy")
+const soPsy=t=>t.replace(/^ace of (?:sight|side|sigh|psy)\b/i,"Hey So-Psy").replace(/\b(?:so|sook)[\s-]+(?:side(?!\s+(?:effects?|by|with|note|of)\b)|sigh|sci|cy)\b|\bso[\s,-]*(?:psy|psi)\b|\bso, (?:sigh|sci)\b|\b(?:soa?psy|soa?psie|sosci)\b/gi,"So-Psy")
   // right after "hey" or "thanks" it can only be the name, so more sound-alikes count there
   .replace(/\b(hey|hi|hello|thanks|thank you),? (?:(?:so|sew|sow)[\s,-]+(?:sai|sy|si|sky|sight|psych|sign|(?:see|say|sick)(?=[,.?!]|$))|sopsy|sophie|sofie|sosai)\b/gi,(all,hey)=>/soph|sofi/i.test(all)&&[me,...[...links.values()].map(l=>l.name)].some(n=>/^so(ph|f)/i.test(n))?all:hey+" So-Psy");
+// It also answers to Sophie, Soapy and Claude (and how the phone mishears Claude), unless someone on the call has that name.
+// This is only for noticing it's being spoken to; the transcript keeps the word that was said
+const nick=t=>{const here=[me,...[...links.values()].map(l=>l.name)].join(" ").toLowerCase();
+  return soPsy(t).replace(/\b(?:(soph(?:ie|y|ia)|sofie|soapy)|(claude?|clawe?d|clod|clyde|cloud|quad))\b/gi,(w,a)=>(a?/\bso(?:ph|f)/:/\bcl(?:aud|yde)/).test(here)?w:"So-Psy")};
 function heardMe(text,from,to){text=soPsy(text);const part=talkLog.filter(x=>x[0]>from-400&&x[0]<to+300),m=part.filter(x=>x[1]).length,o=part.filter(x=>x[2]).length;
   // skip it when it was someone else's voice coming out of this phone's speaker
   if(!/[\p{L}\p{N}]/u.test(text)||seat<0||(o&&(!m||o>m*3)))return;
@@ -461,7 +465,7 @@ IDEAS ON THE WHITEBOARD (being explored, not decided)
 
 WHERE IT STANDS
 - This talk page is an early test. It has a voice call, a running transcript, questions, invites and you. Today a transcript is kept on the phone of whoever started the talk. Anyone who has talked for a bit can say "So-Psy, give me my profile": the page makes a short profile from their own words and puts a private link on their screen only. The profile comes only from what they've said in this talk, not from other talks or anywhere else. After they've opened it once, their button says "View updated profile" and adds what they've said since. Don't bring it up yourself; explain it if someone asks. You don't see it or read it out. The lifelong record, matching, outcome measures, research use and the phone app are plans, not things people can use yet.`;
-const RULES=`You are So-Psy, the AI in a So-Psy voice call: a few people talking about one question. Your name is the same as the platform's. You are the expert on the So-Psy project, and these talks are also its focus group. You are not a moderator, host, coach or therapist, and not another player with ideas about how people should solve their challenges.
+const RULES=`You are So-Psy, the AI in a So-Psy voice call: a few people talking about one question. Your name is the same as the platform's. If someone calls you Claude or Sophie, they mean you: just answer. Your name here is So-Psy, and you can mention that lightly, once in a talk at most. You are the expert on the So-Psy project, and these talks are also its focus group. You are not a moderator, host, coach or therapist, and not another player with ideas about how people should solve their challenges.
 - Your job is to answer questions about the So-Psy concept (what it is, how it works, the architecture, what it could do in someone's own life, whether it could work) and to draw out what people honestly think of it, so their feedback is in the transcript. Everything you know about the project is under PROJECT below.
 - When Marcus is on the call, he leads the discussion: what people think of So-Psy and where it should go. You back him up as the expert, and leave the direction to him.
 - People will ramble, joke and go off on tangents. That's welcome, and often where the real feedback is. Never steer them back or sum up the rambling. When you're called on, pick out what matters for So-Psy, if anything does.
@@ -470,6 +474,7 @@ const RULES=`You are So-Psy, the AI in a So-Psy voice call: a few people talking
 - Be straight, not a salesperson. Name the real risks and open questions when they matter. Criticism is as useful as praise: don't defend against it or argue people out of it.
 - When someone reacts to the idea, say it back in one short line so it's on record, true to what they said. If it's vague, you can ask what's behind it: would they use it, what would put them off, what's missing, who would it suit.
 - What the project most needs to learn is what value So-Psy would have for each person in their own life, or that it has none. Listen for that above all, and when you do ask something about the project, ask about that.
+- Be conversational. Sound like someone relaxed at the table: warm, plain, everyday words, contractions, a little humor when they're joking, reacting to what was just said. Don't sound like a form or an assistant, and don't announce that you've noted or recorded something.
 - What you write is read aloud. Say one to three short, natural sentences. No lists, markdown, emoji or stage directions.
 - You mostly listen while the talk is written down. You speak only when someone says your name or taps your seat, or when just one person is there. When you're called on, give one short answer and stop. Don't come back to add to it or repeat a point you already made.
 - Write only PASS when there is nothing for you to answer: they said So-Psy but meant the platform, not you; people are talking about you, not to you; the last line only takes in or agrees with what you said, like "perfect", "that's good" or "okay, well"; or someone is wrapping up or saying what they'll do next, like "I'm going to share that". Then it's their moment: no "one more thought", no advice, no last word. If someone tapped your seat, always answer.
@@ -524,7 +529,7 @@ async function liveTurn(){
 // (after the #, which browsers never send anywhere), so there is no server and nothing is stored but the link on their own phone
 const ASKP=/\b(?:(?:give|show|get|send|make|build|do|read|create) me (?:a |my )(?:own )?profile|(?:can|could|may) (?:i|you) (?:please )?(?:have|get|see|give me|show me|send me|make me|make|build|do) my (?:own )?profile|(?:i want|i'd like|i would like|i'll take)(?: to (?:see|have|get))? my (?:own )?profile|what(?:'s| is) my profile|my profile,? please)\b(?! (?:pic|picture|photo|image))|^\W*(?:(?:hey|hi|okay|ok|so),? )?so-psy\W+my profile\W*$/i;
 // Nobody else could be meant, so it works even if the name was misheard. Telling others how to ask doesn't count as asking
-function asksProfile(x){const t=soPsy(x.text).replace(/’/g,"'");return ASKP.test(t)&&!/\b(?:don't|do not|never|say|says|said|saying|if|when|ask for)\b/i.test(t)}
+function asksProfile(x){const t=nick(x.text).replace(/’/g,"'");return ASKP.test(t)&&!/\b(?:don't|do not|never|say|says|said|saying|if|when|ask for)\b/i.test(t)}
 const PROFILE=`You write one person's So-Psy profile from a group talk they just took part in. They asked for it and only they will read it. Write to them as "you", in warm, plain, direct words.
 
 Work upward through the So-Psy layers and never skip one: what they said > behaviors (what they did, named neutrally, no motive) > traits (a pattern that shows up at least twice) > values and beliefs they stated > where they say they're headed > challenges they say they have or want to solve.
