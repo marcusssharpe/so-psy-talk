@@ -17,12 +17,14 @@ h1{font-size:clamp(28px,8vw,40px);line-height:1.1;letter-spacing:-.02em}header p
 h2{font-size:22px;line-height:1.2;color:var(--y)}.term{font-size:15px;color:#cfc9b2;margin-top:2px}
 ul{list-style:none;margin:10px 0 0;padding:0}li+li{margin-top:12px}li strong{display:block}
 section>p:not(.term){margin-top:8px}.big{font-size:20px;line-height:1.45}
+#fresh{margin:18px 22px 0;border:2px solid var(--y);border-radius:14px;padding:10px 14px;font-size:15px}
 footer{padding:0 22px 36px;display:grid;gap:14px;font-size:15px;color:#cfc9b2}
 button{font:inherit;font-size:17px;font-weight:650;min-height:52px;border-radius:14px;border:2px solid var(--y);background:none;color:var(--y);padding:10px 14px;cursor:pointer}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
 </style></head><body><main>
 <header><div class="brand"><svg viewBox="17 17 166 166" aria-hidden="true"><path d="M100 20A80 80 0 0 0 100 180A40 40 0 0 1 100 100A40 40 0 0 0 100 20Z" fill="#ffd21f"/><path d="M100 20A80 80 0 0 1 100 180A40 40 0 0 1 100 100A40 40 0 0 0 100 20Z" fill="#111"/><path d="M83.75 48.625H116.25L100 76.25Z" fill="#111" stroke="#111" stroke-width="4" stroke-linejoin="round"/><path d="M83.75 151.375H116.25L100 123.75Z" fill="#ffd21f" stroke="#ffd21f" stroke-width="4" stroke-linejoin="round"/><circle cx="100" cy="100" r="80" fill="none" stroke="#111" stroke-width="6"/></svg>So-Psy</div>
 <h1 id="who">Your profile</h1><p id="when"></p></header>
+<p id="fresh" role="status" hidden></p>
 <div id="out"></div>
 <footer id="foot" hidden>
   <p>You're the authority on yourself. This is one reading, by an AI, of one talk. If something's off, it's off.</p>
@@ -33,11 +35,19 @@ button{font:inherit;font-size:17px;font-weight:650;min-height:52px;border-radius
 const $=i=>document.getElementById(i),str=(v,n=600)=>typeof v==="string"?v.trim().slice(0,n):"",arr=v=>Array.isArray(v)?v.slice(0,12):[];
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;e.textContent=x;return e};
 addEventListener("hashchange",()=>location.reload());
-let p=null;try{p=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(atob(location.hash.slice(1).replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))))}catch{}
+// Opened from "View updated profile": show the last version now, and swap to the new one when the talk page on this phone has it
+let [data,code]=location.hash.slice(1).split("~");
+if(/^[a-z0-9]{12}$/.test(code||"")){history.replaceState(null,"","#"+data);const K="profile:"+code,fresh=t=>{$("fresh").textContent=t;$("fresh").hidden=!t};
+  fresh("Adding what you've said since…");
+  const look=()=>{let d="";try{d=localStorage.getItem(K)||""}catch{}if(d&&d!==data&&/^[A-Za-z0-9_-]{40,30000}$/.test(d)){clearInterval(t);history.replaceState(null,"","#"+d);location.reload()}},t=setInterval(look,1000);
+  addEventListener("storage",look);
+  setTimeout(()=>fresh("Still adding what you've said. Go back to the talk for a moment if this doesn't change."),25000);
+  setTimeout(()=>{clearInterval(t);fresh("This is your last version. To try again, go back to the talk and tap View updated profile.")},95000)}
+let p=null;try{p=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(atob(data.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))))}catch{}
 if(!p||typeof p!=="object")$("out").append(el("p","","This link isn't complete, so there's no profile to show. Open the whole link again."));
 else{
   const name=str(p.name,20);if(name){$("who").textContent=name+"'s profile";document.title=name+"'s So-Psy profile"}
-  const at=new Date(p.at);if(!isNaN(at))$("when").textContent="From a talk on "+at.toLocaleDateString([],{month:"long",day:"numeric",year:"numeric"});
+  const at=new Date(p.at);if(!isNaN(at))$("when").textContent="From a talk on "+at.toLocaleString([],{month:"long",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});
   const part=(title,term,...kids)=>{kids=kids.filter(Boolean);if(!kids.length)return;const s=document.createElement("section");s.append(el("h2","",title));if(term)s.append(el("p","term",term));s.append(...kids);$("out").append(s)};
   const list=(v,a,b,q)=>{const ul=document.createElement("ul");arr(v).forEach(x=>{const one=str(typeof x==="string"?x:x?.[a]),two=b?str(x?.[b]):"";if(!one)return;const li=document.createElement("li");if(two)li.append(el("strong","",one),q?`“${two}”`:two);else li.textContent=one;ul.append(li)});return ul.children.length?ul:null};
   const para=(v,c="")=>str(v)?el("p",c,str(v,1200)):null;
@@ -46,6 +56,7 @@ else{
   part("What you did in the talk","Behaviors: only what happened, in your words",list(p.did,"what","quote",true));
   part("Patterns","Traits: what those behaviors add up to so far",list(p.traits,"name","why"));
   part("What matters to you","Values and beliefs you spoke up for",list(p.values));
+  part("What you're curious about","Interests you named",list(p.interests));
   part("Where you're headed","Your Personal Virtual Profile (PVP): who you're aiming to be",para(p.toward));
   part("Your challenges","What you said you're working on or want to solve",list(p.challenges));
   part("Still blank","There wasn't enough in this talk to say",list(p.blank));
