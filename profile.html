@@ -50,11 +50,11 @@ else{
   const many=Number.isInteger(p.talks)&&p.talks>1;if(many)$("howmany").textContent="your talks";
   const at=new Date(p.at);if(!isNaN(at))$("when").textContent=(many?`Built from ${p.talks} talks. Last updated `:"From a talk on ")+at.toLocaleString([],{month:"long",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});
   const part=(title,term,...kids)=>{kids=kids.filter(Boolean);if(!kids.length)return;const s=document.createElement("section");s.append(el("h2","",title));if(term)s.append(el("p","term",term));s.append(...kids);$("out").append(s)};
-  const list=(v,a,b,q)=>{const ul=document.createElement("ul");arr(v).forEach(x=>{const one=str(typeof x==="string"?x:x?.[a]),two=b?str(x?.[b]):"";if(!one)return;const li=document.createElement("li");if(two)li.append(el("strong","",one),q?`“${two}”`:two);else li.textContent=one;ul.append(li)});return ul.children.length?ul:null};
+  const list=(v,a,b,q)=>{const ul=document.createElement("ul");arr(v).forEach(x=>{const one=str(typeof x==="string"?x:x?.[a]),two=b?str(x?.[b]):"";if(!one)return;const li=document.createElement("li");if(two)li.append(el("strong","",one),q?`“${two}”`:two);const filed=[str(x?.category,40),str(x?.dimension,40)].filter(Boolean).join(" · ");if(filed)li.append(el("div","term",filed));else li.textContent=one;ul.append(li)});return ul.children.length?ul:null};
   const para=(v,c="")=>str(v)?el("p",c,str(v,1200)):null;
   part("Put together","",para(p.together,"big"));
   part("How you describe yourself","Your Personal Profile (PPP): who you are now",list(p.own));
-  part(many?"What you did in your talks":"What you did in the talk","Behaviors: only what happened, in your words",list(p.did,"what","quote",true));
+  part(many?"What you did in your talks":"What you did in the talk","Behaviors: only what happened, in your words, with the category and Human Dimension each one falls under",list(p.did,"what","quote",true));
   part("Patterns","Traits: what those behaviors add up to so far",list(p.traits,"name","why"));
   part("What matters to you","Values and beliefs you spoke up for",list(p.values));
   part("What you're curious about","Interests you named",list(p.interests));
