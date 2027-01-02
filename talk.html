@@ -189,6 +189,8 @@ function drawPeople(){
   $("blocked").hidden=!stuck||Date.now()-stuck>45000;
 }
 // Questions people write join the deck; the starter's phone keeps them for later talks
+// One question was taken off the list for good: it is deleted from any phone that kept it
+try{const gone=atob("d2hhdCBzaG91bGQgaSBkbyBpZiBpIHdhbm5hIGhpdCBteSBraWQ="),had=JSON.parse(localStorage.getItem("questions")||"[]"),left=had.filter(k=>k.text.trim().replace(/\W+$/,"").toLowerCase()!==gone);if(left.length<had.length)localStorage.setItem("questions",JSON.stringify(left))}catch{}
 let kept=[];if(host)try{kept=JSON.parse(localStorage.getItem("questions")||"[]");kept.forEach(k=>DECK.includes(k.text)||DECK.push(k.text))}catch{kept=[]}
 function keepQ(){if(!q.by||DECK.includes(q.text))return;DECK.push(q.text);
   if(host&&kept.length<500){kept.push({text:q.text,by:q.by});try{localStorage.setItem("questions",JSON.stringify(kept))}catch{}drawAnswers()}}
