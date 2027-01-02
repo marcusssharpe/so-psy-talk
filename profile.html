@@ -17,6 +17,7 @@ h1{font-size:clamp(28px,8vw,40px);line-height:1.1;letter-spacing:-.02em}header p
 h2{font-size:22px;line-height:1.2;color:var(--y)}.term{font-size:15px;color:#cfc9b2;margin-top:2px}
 ul{list-style:none;margin:10px 0 0;padding:0}li+li{margin-top:12px}li strong{display:block}
 section>p:not(.term){margin-top:8px}.big{font-size:20px;line-height:1.45}
+summary{cursor:pointer;color:var(--y);min-height:44px;padding:10px 0;font-weight:650}
 #fresh{margin:18px 22px 0;border:2px solid var(--y);border-radius:14px;padding:10px 14px;font-size:15px}
 footer{padding:0 22px 36px;display:grid;gap:14px;font-size:15px;color:#cfc9b2}
 button{font:inherit;font-size:17px;font-weight:650;min-height:52px;border-radius:14px;border:2px solid var(--y);background:none;color:var(--y);padding:10px 14px;cursor:pointer}
@@ -39,7 +40,7 @@ addEventListener("hashchange",()=>location.reload());
 let [data,code]=location.hash.slice(1).split("~");
 if(/^[a-z0-9]{12}$/.test(code||"")){history.replaceState(null,"","#"+data);const K="profile:"+code,fresh=t=>{$("fresh").textContent=t;$("fresh").hidden=!t};
   fresh("Adding what you've said since…");
-  const look=()=>{let d="";try{d=localStorage.getItem(K)||""}catch{}if(d&&d!==data&&/^[A-Za-z0-9_-]{40,30000}$/.test(d)){clearInterval(t);history.replaceState(null,"","#"+d);location.reload()}},t=setInterval(look,1000);
+  const look=()=>{let d="";try{d=localStorage.getItem(K)||""}catch{}if(d&&d!==data&&/^[A-Za-z0-9_-]{40,150000}$/.test(d)){clearInterval(t);history.replaceState(null,"","#"+d);location.reload()}},t=setInterval(look,1000);
   addEventListener("storage",look);
   setTimeout(()=>fresh("Still adding what you've said. Go back to the talk for a moment if this doesn't change."),25000);
   setTimeout(()=>{clearInterval(t);fresh("This is your last version. To try again, go back to the talk and tap My profile.")},95000)}
@@ -53,15 +54,23 @@ else{
   const list=(v,a,b,q)=>{const ul=document.createElement("ul");arr(v).forEach(x=>{const one=str(typeof x==="string"?x:x?.[a]),two=b?str(x?.[b]):"";if(!one)return;const li=document.createElement("li");if(two)li.append(el("strong","",one),q?`“${two}”`:two);const filed=[str(x?.category,40),str(x?.dimension,40)].filter(Boolean).join(" · ");if(filed)li.append(el("div","term",filed));else if(!two)li.textContent=one;ul.append(li)});return ul.children.length?ul:null};
   const para=(v,c="")=>str(v)?el("p",c,str(v,1200)):null;
   const named=(title,v)=>{const n=str(v?.name,60);if(n)part(title,"",el("p","big",n),para(v.why))};
+  part("What changed since last time","",list(p.news));
   named("Possible personality type",p.type);part("Schools of thought you may line up with","",...arr(p.schools).slice(0,2).flatMap(x=>{const n=str(x?.name,60);return n?[el("p","big",n),para(x.why)]:[]}));named("Possible persona name",p.persona);
   part("Put together","",para(p.together,"big"));
-  part("How you describe yourself","Your Personal Profile (PPP): who you are now",list(p.own));
-  part(many?"What you did in your talks":"What you did in the talk","Behaviors: only what happened, in your words, with the category and Human Dimension each one falls under",list(p.did,"what","quote",true));
-  part("Patterns","Traits: what those behaviors add up to so far",list(p.traits,"name","why"));
-  part("What matters to you","Values and beliefs you spoke up for",list(p.values));
-  part("What you're curious about","Interests you named",list(p.interests));
+  // The record under the profile: the strongest entries show, the rest open with a tap. Links made before there was a record still read the same
+  const day=n=>new Date(n).toLocaleDateString([],{month:"short",day:"numeric"});
+  const entries=(k,quote=true)=>{const from=p.rec?(Array.isArray(p.rec[k])?p.rec[k].slice(0,60):[]):arr(p[k]),all=from.map(x=>typeof x==="string"?{w:x}:{w:str(x?.w??x?.what??x?.name,160),q:str(x?.q??x?.quote,240),y:str(x?.y??x?.why,300),c:str(x?.c??x?.category,40),h:str(x?.h??x?.dimension,40),f:Number(x?.f)||0,l:Number(x?.l)||0,n:Array.isArray(x?.t)?x.t.length:0}).filter(x=>x.w);
+    if(!all.length)return[];if(p.rec)all.sort((a,b)=>b.n-a.n||b.l-a.l);
+    const draw=v=>{const ul=document.createElement("ul");v.forEach(x=>{const li=document.createElement("li"),body=[x.y,quote&&x.q?`“${x.q}”`:""].filter(Boolean);if(body.length){li.append(el("strong","",x.w));body.forEach((b,i)=>li.append(i?el("div","",b):b))}else li.append(x.w);
+      const tag=[x.c,x.h].filter(Boolean).join(" · "),seen=x.f?(x.n>1?`Seen in ${x.n} talks, since ${day(x.f)}`:`First seen ${day(x.f)}`):"";[tag,seen].filter(Boolean).forEach(t=>li.append(el("div","term",t)));ul.append(li)});return ul};
+    const out=[draw(all.slice(0,5))];if(all.length>5){const d=document.createElement("details");d.append(el("summary","",`Show ${all.length-5} more`),draw(all.slice(5)));out.push(d)}return out};
+  part("How you describe yourself","Your Personal Profile (PPP): who you are now",...entries("own",false));
+  part(many?"What you did in your talks":"What you did in the talk","Behaviors: only what happened, in your words, with the category and Human Dimension each one falls under",...entries("did"));
+  part("Patterns","Traits: what those behaviors add up to so far",...entries("traits",false));
+  part("What matters to you","Values and beliefs you spoke up for",...entries("values"));
+  part("What you're curious about","Interests you named",...entries("interests"));
   part("Where you're headed","Your Personal Virtual Profile (PVP): who you're aiming to be",para(p.toward));
-  part("Your challenges","What you said you're working on or want to solve",list(p.challenges));
+  part("Your challenges","What you said you're working on or want to solve",...entries("challenges"));
   part("Still blank",many?"There hasn't been enough in your talks to say":"There wasn't enough in this talk to say",list(p.blank));
   $("foot").hidden=false}
 $("keep").onclick=async()=>{const say=t=>{$("kept").textContent=t;$("kept").hidden=false};
