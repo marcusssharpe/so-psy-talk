@@ -55,7 +55,7 @@ else{
   const para=(v,c="")=>str(v)?el("p",c,str(v,1200)):null;
   const named=(title,v)=>{const n=str(v?.name,60);if(n)part(title,"",el("p","big",n),para(v.why))};
   part("What changed since last time","",list(p.news));
-  named("Possible personality type",p.type);part("Schools of thought you may line up with","",...arr(p.schools).slice(0,2).flatMap(x=>{const n=str(x?.name,60);return n?[el("p","big",n),para(x.why)]:[]}));named("Possible persona name",p.persona);
+  named("Possible personality type",p.type);named("Possible subtype",p.persona);part("Schools of thought you may line up with","",...arr(p.schools).slice(0,2).flatMap(x=>{const n=str(x?.name,60);return n?[el("p","big",n),para(x.why)]:[]}));
   part("Put together","",para(p.together,"big"));
   // The record under the profile: the strongest entries show, the rest open with a tap. Links made before there was a record still read the same
   const day=n=>new Date(n).toLocaleDateString([],{month:"short",day:"numeric"});
