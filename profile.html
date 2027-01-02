@@ -53,7 +53,7 @@ else{
   const list=(v,a,b,q)=>{const ul=document.createElement("ul");arr(v).forEach(x=>{const one=str(typeof x==="string"?x:x?.[a]),two=b?str(x?.[b]):"";if(!one)return;const li=document.createElement("li");if(two)li.append(el("strong","",one),q?`“${two}”`:two);const filed=[str(x?.category,40),str(x?.dimension,40)].filter(Boolean).join(" · ");if(filed)li.append(el("div","term",filed));else li.textContent=one;ul.append(li)});return ul.children.length?ul:null};
   const para=(v,c="")=>str(v)?el("p",c,str(v,1200)):null;
   const named=(title,v)=>{const n=str(v?.name,60);if(n)part(title,"",el("p","big",n),para(v.why))};
-  named("Possible personality type",p.type);named("Possible persona name",p.persona);
+  named("Possible personality type",p.type);part("Schools of thought you may line up with","",...arr(p.schools).slice(0,2).flatMap(x=>{const n=str(x?.name,60);return n?[el("p","big",n),para(x.why)]:[]}));named("Possible persona name",p.persona);
   part("Put together","",para(p.together,"big"));
   part("How you describe yourself","Your Personal Profile (PPP): who you are now",list(p.own));
   part(many?"What you did in your talks":"What you did in the talk","Behaviors: only what happened, in your words, with the category and Human Dimension each one falls under",list(p.did,"what","quote",true));
